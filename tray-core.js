@@ -11,6 +11,7 @@ const KEY_THEME = 'minimal-tonal-bar-theme';
 const KEY_TRAY_PREFS = 'atri-bar-tray-prefs-v2';
 const KEY_TRAY_ORDER = 'atri-bar-tray-order-v1';
 const KEY_TRAY_MODE = 'atri-bar-tray-mode-v1';
+const KEY_TRAY_MODE_BASE = 'atri-bar-tray-mode-base-v1';
 const KEY_UI_CACHE = 'atri-bar-ui-cache-v1';
 const CHANNEL_NAME = 'atri-bar-sync';
 
@@ -19,7 +20,7 @@ const LATCH_GC_TTL_MS = 30_000;
 
 const REDUNDANT_SYS_RE = /^(扬声器|耳机|speakers|headphones|volume|音量|静音|muted|电池|电源|battery|power|网络|network|internet access|wi-fi|wlan|以太网|ethernet|安全删除硬件|safely remove hardware|输入指示|input indicator|touch keyboard|触摸键盘)/i;
 
-const DEFAULT_CONFIG = {
+export const DEFAULT_CONFIG = {
   locale: 'auto',
   density: 'regular',
   font: 'mono',
@@ -35,16 +36,24 @@ let cachedUserConfig = loadCachedUiConfig();
 
 let syncChannel = null;
 try {
-  if ('BroadcastChannel' in window) {
+  if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
     syncChannel = new BroadcastChannel(CHANNEL_NAME);
   }
 } catch {
   syncChannel = null;
 }
 
+function getStorage() {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 function loadCachedUiConfig() {
   try {
-    const raw = window.localStorage.getItem(KEY_UI_CACHE);
+    const raw = getStorage()?.getItem(KEY_UI_CACHE);
     if (!raw) return { ...DEFAULT_CONFIG };
     const parsed = JSON.parse(raw);
     return sanitizeConfig(parsed);
@@ -53,7 +62,7 @@ function loadCachedUiConfig() {
   }
 }
 
-function sanitizeConfig(raw) {
+export function sanitizeConfig(raw) {
   const cfg = raw && typeof raw === 'object' ? raw : {};
   const loc = cfg.locale === 'zh' || cfg.locale === 'en' ? cfg.locale : 'auto';
   return {
@@ -82,13 +91,14 @@ export function getUserConfig() {
 }
 
 export async function loadUserConfig() {
+  const storage = getStorage();
   try {
     const res = await fetch('./user-config.json', { cache: 'no-store' });
     if (res.ok) {
       const parsed = await res.json();
       cachedUserConfig = sanitizeConfig(parsed);
       try {
-        window.localStorage.setItem(
+        storage?.setItem(
           KEY_UI_CACHE,
           JSON.stringify({
             locale: cachedUserConfig.locale,
@@ -104,27 +114,56 @@ export async function loadUserConfig() {
       } catch {
         // Ignore storage failures.
       }
+      return cachedUserConfig;
+    }
+    if (res.status === 404) {
+      cachedUserConfig = { ...DEFAULT_CONFIG };
+      try {
+        storage?.removeItem(KEY_UI_CACHE);
+      } catch {
+        // Ignore storage failures.
+      }
+      return cachedUserConfig;
     }
   } catch {
-    // Optional config file; fall back to defaults.
+    // Missing or unreadable optional config file; reset to defaults rather than keeping stale cache.
+    cachedUserConfig = { ...DEFAULT_CONFIG };
+    try {
+      storage?.removeItem(KEY_UI_CACHE);
+    } catch {
+      // Ignore storage failures.
+    }
   }
   return cachedUserConfig;
 }
 
 export function loadTrayMode(defaultMode = 'popover') {
+  const cleanDefault = defaultMode === 'inline' ? 'inline' : 'popover';
+  const storage = getStorage();
   try {
-    const saved = window.localStorage.getItem(KEY_TRAY_MODE);
+    const prevBase = storage?.getItem(KEY_TRAY_MODE_BASE);
+    if (prevBase && prevBase !== cleanDefault) {
+      storage.removeItem(KEY_TRAY_MODE);
+      storage.setItem(KEY_TRAY_MODE_BASE, cleanDefault);
+      return cleanDefault;
+    }
+    if (!prevBase) {
+      storage?.setItem(KEY_TRAY_MODE_BASE, cleanDefault);
+    }
+    const saved = storage?.getItem(KEY_TRAY_MODE);
     if (saved === 'popover' || saved === 'inline') return saved;
   } catch {
     // Ignore storage failures.
   }
-  return defaultMode === 'inline' ? 'inline' : 'popover';
+  return cleanDefault;
 }
 
 export function saveTrayMode(mode) {
   const clean = mode === 'inline' ? 'inline' : 'popover';
+  const storage = getStorage();
   try {
-    window.localStorage.setItem(KEY_TRAY_MODE, clean);
+    storage?.setItem(KEY_TRAY_MODE, clean);
+    storage?.setItem(KEY_TRAY_MODE_BASE, cachedUserConfig.trayMode);
   } catch {
     // Ignore storage failures.
   }
@@ -143,18 +182,20 @@ export function onBroadcastMessage(handler) {
   if (syncChannel) {
     syncChannel.addEventListener('message', e => handler(e.data));
   }
-  window.addEventListener('storage', e => {
-    if (e.key === KEY_THEME) {
-      handler({ type: 'THEME_CHANGED', theme: loadTheme() });
-    } else if (e.key === KEY_TRAY_PREFS) {
-      handler({ type: 'TRAY_PREFS_CHANGED', prefs: loadTrayPrefs() });
-    }
-  });
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', e => {
+      if (e.key === KEY_THEME) {
+        handler({ type: 'THEME_CHANGED', theme: loadTheme() });
+      } else if (e.key === KEY_TRAY_PREFS) {
+        handler({ type: 'TRAY_PREFS_CHANGED', prefs: loadTrayPrefs() });
+      }
+    });
+  }
 }
 
 export function loadTheme() {
   try {
-    const val = window.localStorage.getItem(KEY_THEME);
+    const val = getStorage()?.getItem(KEY_THEME);
     if (THEMES.some(t => t.id === val)) return val;
   } catch {
     // Ignore storage failures.
@@ -165,7 +206,7 @@ export function loadTheme() {
 export function saveTheme(themeId) {
   const valid = THEMES.find(t => t.id === themeId) ?? THEMES[0];
   try {
-    window.localStorage.setItem(KEY_THEME, valid.id);
+    getStorage()?.setItem(KEY_THEME, valid.id);
   } catch {
     // Ignore storage failures.
   }
@@ -180,16 +221,20 @@ export function loadTrayPrefs() {
     hideSystemIcons: cachedUserConfig.trayHideSystemIcons,
   };
   try {
-    const raw = window.localStorage.getItem(KEY_TRAY_PREFS);
+    const raw = getStorage()?.getItem(KEY_TRAY_PREFS);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
+    const configHide = cachedUserConfig.trayHideSystemIcons;
+    const baseChanged =
+      typeof parsed.configHideSystemIcons === 'boolean' && parsed.configHideSystemIcons !== configHide;
     return {
       pinned: Array.isArray(parsed.pinned) ? parsed.pinned.slice(0, MAX_PINNED_TRAY) : [],
       hidden: Array.isArray(parsed.hidden) ? parsed.hidden : [],
-      hideSystemIcons:
-        typeof parsed.hideSystemIcons === 'boolean'
+      hideSystemIcons: baseChanged
+        ? configHide
+        : typeof parsed.hideSystemIcons === 'boolean'
           ? parsed.hideSystemIcons
-          : cachedUserConfig.trayHideSystemIcons,
+          : configHide,
     };
   } catch {
     return defaults;
@@ -201,9 +246,10 @@ export function saveTrayPrefs(prefs) {
     pinned: Array.from(new Set(prefs.pinned ?? [])).slice(0, MAX_PINNED_TRAY),
     hidden: Array.from(new Set(prefs.hidden ?? [])),
     hideSystemIcons: Boolean(prefs.hideSystemIcons),
+    configHideSystemIcons: cachedUserConfig.trayHideSystemIcons,
   };
   try {
-    window.localStorage.setItem(KEY_TRAY_PREFS, JSON.stringify(clean));
+    getStorage()?.setItem(KEY_TRAY_PREFS, JSON.stringify(clean));
   } catch {
     // Ignore storage failures.
   }
@@ -228,7 +274,7 @@ export function togglePinTrayKey(stableKey) {
 
 function loadOrderList() {
   try {
-    const raw = window.localStorage.getItem(KEY_TRAY_ORDER);
+    const raw = getStorage()?.getItem(KEY_TRAY_ORDER);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter(k => typeof k === 'string') : [];
@@ -249,7 +295,7 @@ function saveOrderList(list) {
         merged.push(key);
       }
     }
-    window.localStorage.setItem(KEY_TRAY_ORDER, JSON.stringify(merged.slice(-160)));
+    getStorage()?.setItem(KEY_TRAY_ORDER, JSON.stringify(merged.slice(-160)));
   } catch {
     // Ignore storage failures.
   }
@@ -278,10 +324,10 @@ function stripAdminPrefix(text) {
     .trim();
 }
 
-function deriveStableKey(tooltip, hash, id) {
+export function deriveStableKey(tooltip, hash, id) {
   const tip = stripAdminPrefix(tooltip);
   if (tip) {
-    const firstLine = tip.split(/[\r\n]/)[0].trim();
+    const firstLine = tip.split(/[\r\n]+/)[0].replace(/\s+/g, ' ').trim();
     const appPart = firstLine.split(/\s+[-—–:：|]\s+/)[0].trim();
     const norm = (appPart || firstLine).toLowerCase().slice(0, 48);
     if (norm) return `app:${norm}`;
@@ -412,7 +458,8 @@ export function createTrayProcessor(onVisibilityResolved) {
       const id = String(icon.id);
       activeIds.add(id);
 
-      const rawTooltip = String(icon.tooltip ?? '').replace(/\s+/g, ' ').trim();
+      const rawMultilineTooltip = String(icon.tooltip ?? '').trim();
+      const rawTooltip = rawMultilineTooltip.replace(/\s+/g, ' ').trim();
       const hash = getIconHash(icon);
       const hasBytes =
         Array.isArray(icon.iconBytes) || ArrayBuffer.isView(icon.iconBytes)
@@ -422,6 +469,7 @@ export function createTrayProcessor(onVisibilityResolved) {
       let resolvedHash = '';
       let resolvedUrl = '';
       let resolvedTooltip = rawTooltip;
+      let resolvedMultilineTooltip = rawMultilineTooltip;
 
       if (hash && hasBytes) {
         let entry = iconCache.get(hash);
@@ -445,6 +493,7 @@ export function createTrayProcessor(onVisibilityResolved) {
             hash,
             url: entry.url,
             tooltip: rawTooltip || lastGoodById.get(id)?.tooltip || '',
+            multilineTooltip: rawMultilineTooltip || lastGoodById.get(id)?.multilineTooltip || '',
             lastSeenAt: now,
           });
         } else {
@@ -457,6 +506,7 @@ export function createTrayProcessor(onVisibilityResolved) {
             resolvedHash = latch.hash;
             resolvedUrl = latch.url;
             if (!resolvedTooltip) resolvedTooltip = latch.tooltip;
+            if (!resolvedMultilineTooltip) resolvedMultilineTooltip = latch.multilineTooltip || latch.tooltip;
           }
         }
       } else {
@@ -468,13 +518,14 @@ export function createTrayProcessor(onVisibilityResolved) {
           resolvedHash = latch.hash;
           resolvedUrl = latch.url;
           if (!resolvedTooltip) resolvedTooltip = latch.tooltip;
+          if (!resolvedMultilineTooltip) resolvedMultilineTooltip = latch.multilineTooltip || latch.tooltip;
         }
       }
 
       if (!resolvedUrl) continue;
 
       const isSystem = Boolean(resolvedTooltip) && REDUNDANT_SYS_RE.test(resolvedTooltip);
-      const stableKey = deriveStableKey(resolvedTooltip, resolvedHash, id);
+      const stableKey = deriveStableKey(resolvedMultilineTooltip || resolvedTooltip, resolvedHash, id);
 
       normalized.push({
         id,

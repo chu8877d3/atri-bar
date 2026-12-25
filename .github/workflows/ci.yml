@@ -1,6 +1,7 @@
 name: Validate
 
 on:
+  workflow_call:
   pull_request:
     branches: [main]
   push:
@@ -51,7 +52,7 @@ jobs:
             throw new Error('user-config.example.json must be a JSON object.');
           }
 
-          // 3. Verify referenced preview images, widget HTML paths, and shell command regexes.
+          // 3. Verify referenced preview images, widget HTML paths, includeFiles safety, and shell regexes.
           for (const img of zpack.previewImages || []) {
             if (!fs.existsSync(img)) {
               throw new Error(`Missing preview image referenced in zpack.json: ${img}`);
@@ -61,18 +62,30 @@ jobs:
             if (!widget.htmlPath || !fs.existsSync(widget.htmlPath)) {
               throw new Error(`Missing widget htmlPath in zpack.json: ${widget.htmlPath}`);
             }
+            for (const pattern of widget.includeFiles || []) {
+              if (/^\*?\.json$/i.test(pattern) || pattern === '*.json' || pattern === '**/*.json') {
+                throw new Error(
+                  `Broad JSON glob "${pattern}" in widget "${widget.name}" risks packaging local user-config.json; list tracked JSON files explicitly.`,
+                );
+              }
+            }
             for (const cmd of widget.privileges?.shellCommands || []) {
               if (!cmd.program || !cmd.argsRegex) {
                 throw new Error(`Incomplete shellCommand privilege in widget ${widget.name}`);
+              }
+              if (/\(\?[<!=]/.test(cmd.argsRegex)) {
+                throw new Error(
+                  `Lookaround syntax in argsRegex for "${cmd.program}" is unsupported by Rust's regex engine.`,
+                );
               }
               new RegExp(cmd.argsRegex);
             }
           }
 
-          // 4. Prevent accidental runtime CDN imports outside vendor/.
+          // 4. Prevent accidental runtime CDN imports outside vendor/ and tests/.
           const trackedWebFiles = execSync("git ls-files '*.html' '*.js' '*.css'", { encoding: 'utf8' })
             .split(/\r?\n/)
-            .filter((f) => f && !f.startsWith('vendor/'));
+            .filter((f) => f && !f.startsWith('vendor/') && !f.startsWith('tests/'));
           const cdnPattern = /https?:\/\/(?:esm\.sh|cdn\.jsdelivr\.net|unpkg\.com)\b/i;
           for (const file of trackedWebFiles) {
             const content = fs.readFileSync(file, 'utf8');
@@ -83,6 +96,9 @@ jobs:
 
           console.log('Manifest, syntax, and guardrail checks passed.');
           EOF
+
+      - name: Run unit tests
+        run: node --test tests/*.test.mjs
 
       - name: Check PowerShell script syntax
         shell: pwsh

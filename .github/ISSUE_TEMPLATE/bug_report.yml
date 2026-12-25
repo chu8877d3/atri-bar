@@ -13,8 +13,16 @@ body:
   - type: input
     id: environment
     attributes:
-      label: Zebar version & display scaling / Zebar 版本与缩放比例
-      placeholder: e.g. Zebar 3.3.1, 150% single monitor / 134% + 100% dual monitors
+      label: Zebar version, resolution & display scaling / Zebar 版本、分辨率与缩放比例
+      placeholder: e.g. Zebar 3.3.1, 2560x1600 @ 150% single monitor / 1920x1080 @ 125% + 2560x1440 @ 100%
+    validations:
+      required: true
+
+  - type: input
+    id: pack_info
+    attributes:
+      label: atri-bar version & install method / 版本与安装方式
+      placeholder: e.g. v3.1.0 (git clone / Zebar Marketplace)
     validations:
       required: true
 
@@ -32,7 +40,7 @@ body:
     id: config
     attributes:
       label: Preset & user-config.json (optional) / 预设与本地配置（可选）
-      placeholder: e.g. default or compact preset, popover or inline tray mode
+      placeholder: e.g. default, compact, or standalone preset; popover or inline tray mode
     validations:
       required: false
 

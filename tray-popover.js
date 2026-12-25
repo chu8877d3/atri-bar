@@ -60,7 +60,7 @@ function computeClampedPhysRect(itemCount, scale, payload) {
   const physY = payload?.physY;
   if (Number.isFinite(payload?.anchorPhysX) && Number.isFinite(payload?.barPhysW)) {
     const minX = (payload.barPhysX ?? 0) + 4;
-    const maxX = (payload.barPhysX ?? 0) + payload.barPhysW - physW - 4;
+    const maxX = Math.max(minX, (payload.barPhysX ?? 0) + payload.barPhysW - physW - 4);
     physX = Math.max(minX, Math.min(maxX, Math.round(payload.anchorPhysX - physW / 2)));
   }
   return { width, height, physW, physH, physX, physY };
@@ -129,8 +129,14 @@ async function showPopoverAt(payload) {
   if (!win) return;
 
   const seq = ++opSeq;
+  const prevBarId = activeBarId;
+  const nextBarId = payload?.barId || activeBarId;
+  if (prevBarId && nextBarId && prevBarId !== nextBarId && (isVisible || desiredVisible)) {
+    // Notify the previous monitor's bar before handing ownership to another monitor.
+    broadcastMessage({ type: 'TRAY_POPOVER_STATE', open: false, barId: prevBarId });
+  }
   desiredVisible = true;
-  if (payload?.barId) activeBarId = payload.barId;
+  if (nextBarId) activeBarId = nextBarId;
   if (payload) lastAnchorPayload = payload;
 
   const scale =
@@ -185,7 +191,7 @@ async function showPopoverAt(payload) {
   }
 
   // Self-heal geometry if target monitor WebView2 scale differs from pre-show scale.
-  requestAnimationFrame(async () => {
+  const verifyScale = async () => {
     if (seq !== opSeq || !desiredVisible || !isVisible) return;
     const actualScale = await getEmpiricalScale(win, scale);
     if (seq !== opSeq || !desiredVisible) return;
@@ -193,7 +199,9 @@ async function showPopoverAt(payload) {
       const fixedRect = computeClampedPhysRect(Math.max(1, lastItemCount), actualScale, lastAnchorPayload);
       await applyGeometry(win, fixedRect, seq);
     }
-  });
+  };
+  requestAnimationFrame(verifyScale);
+  setTimeout(verifyScale, 120);
 }
 
 async function destroyPopover() {
