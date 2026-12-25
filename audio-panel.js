@@ -67,8 +67,8 @@ export function computeAudioPopoverSize(playbackCount, recordingCount) {
   }
   const sections = (p > 0 ? 1 : 0) + (r > 0 ? 1 : 0);
   const divider = sections === 2 ? 17 : 0;
-  // Header (30) + section titles (sections * 20) + rows (totalRows * 52) + divider + card/backdrop padding (60)
-  const height = Math.min(380, Math.max(158, 30 + sections * 20 + totalRows * 52 + divider + 60));
+  // Header (30) + section titles (sections * 18) + rows (totalRows * 46) + divider + card/backdrop padding (56)
+  const height = Math.min(368, Math.max(150, 30 + sections * 18 + totalRows * 46 + divider + 56));
   return { width: 304, height };
 }
 
@@ -91,11 +91,11 @@ export function createAudioPanel(containerEl, deps) {
     return deps.getLocale?.() === 'zh' ? 'zh' : 'en';
   }
 
-  function renderDeviceRow(dev, isZh) {
+  function renderDeviceRow(dev, isZh, showDefaultTag) {
     const muteClass = dev.isMuted ? 'is-muted' : '';
     const kindClass = dev.kind === 'recording' ? 'is-mic' : 'is-out';
     const pct = dev.isMuted ? 0 : dev.volume;
-    const defBadge = dev.isDefault ? `<span class="audio-def-tag">${isZh ? '默认' : 'Default'}</span>` : '';
+    const defBadge = showDefaultTag && dev.isDefault ? `<span class="audio-def-tag">${isZh ? '默认' : 'Default'}</span>` : '';
     const muteTip = dev.isMuted ? (isZh ? '取消静音' : 'Unmute') : (isZh ? '静音' : 'Mute');
     return `
       <div class="audio-row ${kindClass} ${muteClass}" data-audio-id="${escapeHtml(dev.id)}" data-audio-kind="${dev.kind}">
@@ -134,7 +134,7 @@ export function createAudioPanel(containerEl, deps) {
       sections.push(`
         <div class="audio-group">
           <div class="app-section-label">${escapeHtml(outLabel)}</div>
-          ${playback.map(d => renderDeviceRow(d, isZh)).join('')}
+          ${playback.map(d => renderDeviceRow(d, isZh, playback.length > 1)).join('')}
         </div>
       `);
     }
@@ -143,7 +143,7 @@ export function createAudioPanel(containerEl, deps) {
       sections.push(`
         <div class="audio-group">
           <div class="app-section-label">${escapeHtml(micLabel)}</div>
-          ${recording.map(d => renderDeviceRow(d, isZh)).join('')}
+          ${recording.map(d => renderDeviceRow(d, isZh, recording.length > 1)).join('')}
         </div>
       `);
     }

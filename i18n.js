@@ -72,11 +72,15 @@ export function createStrings(locale) {
     locale: isZh ? 'zh' : 'en',
     htmlLang: isZh ? 'zh-CN' : 'en',
     themeButtonTitle: isZh
-      ? '左键切主题 · 滚轮翻切 · 右键昼夜互切 · 中键外观面板'
-      : 'Click cycle · Scroll prev/next · Right-click light/dark · Middle-click appearance',
-    themeButtonAria: isZh ? '切换主题' : 'Switch theme',
-    clockTitle: isZh ? '左键日历与计时 · 右键开关秒数' : 'Left-click calendar & timer · Right-click toggle seconds',
+      ? '左键外观面板 · 右键昼夜互切 · 滚轮翻切主题'
+      : 'Left-click appearance · Right-click light/dark · Scroll cycle themes',
+    themeButtonAria: isZh ? '外观设置' : 'Appearance settings',
+    clockTitle: isZh
+      ? '左键日历与计时 · 右键开关秒数 · 中键启停计时'
+      : 'Left-click calendar & timer · Right-click seconds · Middle-click start/pause timer',
     timerDoneToast: isZh ? '专注计时完成' : 'Focus complete',
+    timerToastStarted: isZh ? '计时：开始' : 'TIMER: STARTED',
+    timerToastPaused: isZh ? '计时：已暂停' : 'TIMER: PAUSED',
     wsEmpty: name => (isZh ? `工作区 ${name}（空）` : `Workspace ${name} (Empty)`),
     wsOccupied: (name, names) =>
       isZh
@@ -112,8 +116,8 @@ export function createStrings(locale) {
           : `Mic: ${micMuted ? 'Muted' : 'Active'}`
         : '';
       const hint = isZh
-        ? '左键静音 · 滚轮调音量 · 右键混音面板 · 中键静音麦克风'
-        : 'Click mute · Scroll volume · Right-click mixer · Middle-click mute mic';
+        ? '左键混音面板 · 右键静音输出 · 中键静音麦克风 · 滚轮调音量'
+        : 'Left-click mixer · Right-click mute · Middle-click mute mic · Scroll volume';
       return [base, micLine, hint].filter(Boolean).join('\n');
     },
     micToastMuted: isZh ? '麦克风：已静音' : 'MIC: MUTED',

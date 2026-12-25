@@ -635,15 +635,6 @@ export function createTelemetryPanel(deps) {
   function bindEvents() {
     const audioEl = document.getElementById('mod-audio');
     audioEl.addEventListener('click', () => {
-      const audio = deps.getLastOutput()?.audio;
-      const dev = audio?.defaultPlaybackDevice;
-      if (!audio?.setMute || !dev) return;
-      const opts = dev.deviceId ? { deviceId: dev.deviceId } : undefined;
-      audio.setMute(!dev.isMuted, opts);
-    });
-
-    audioEl.addEventListener('contextmenu', e => {
-      e.preventDefault();
       deps.popoverBridge?.togglePanel(
         'audio',
         () => audioEl,
@@ -652,6 +643,16 @@ export function createTelemetryPanel(deps) {
           return computeAudioPopoverSize(playback.length, recording.length);
         },
       );
+    });
+
+    audioEl.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      const audio = deps.getLastOutput()?.audio;
+      const dev = audio?.defaultPlaybackDevice;
+      if (!audio?.setMute || !dev) return;
+      const devId = dev.deviceId ?? dev.id;
+      const opts = devId ? { deviceId: devId } : undefined;
+      audio.setMute(!dev.isMuted, opts);
     });
 
     audioEl.addEventListener('auxclick', e => {

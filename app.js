@@ -7,7 +7,9 @@ import {
   getTimerRemainingMs,
   isTimerFinished,
   loadTimerState,
+  pauseTimer,
   saveTimerState,
+  startTimer,
 } from './calendar-core.js';
 import { WEEKDAYS, createStrings } from './i18n.js';
 import { createMediaPanel } from './media-panel.js';
@@ -254,16 +256,7 @@ function renderAll(output) {
 function bindEvents() {
   const themeBtn = document.getElementById('btn-theme');
   applyBrandIcon(getEffectiveBrandIcon());
-  themeBtn.addEventListener('click', e => {
-    if (e.shiftKey) {
-      popoverBridge.togglePanel('appearance', () => themeBtn, () => APPEARANCE_POPOVER_SIZE);
-      return;
-    }
-    cycleTheme(1);
-  });
-  themeBtn.addEventListener('auxclick', e => {
-    if (e.button !== 1) return;
-    e.preventDefault();
+  themeBtn.addEventListener('click', () => {
     popoverBridge.togglePanel('appearance', () => themeBtn, () => APPEARANCE_POPOVER_SIZE);
   });
   themeBtn.addEventListener('contextmenu', e => {
@@ -288,6 +281,19 @@ function bindEvents() {
     showSeconds = !showSeconds;
     saveStorage(CLOCK_SEC_STORAGE_KEY, showSeconds ? '1' : '0');
     updateClock();
+  });
+  clockBtn.addEventListener('auxclick', e => {
+    if (e.button !== 1) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (timerState.status === 'running') {
+      timerState = saveTimerState(pauseTimer(timerState, now), true);
+      showToast(strings.timerToastPaused);
+    } else {
+      timerState = saveTimerState(startTimer(timerState, now), true);
+      showToast(strings.timerToastStarted);
+    }
+    updateTimerBadge(now);
   });
 
   popoverBridge.onStateChange(openPanel => {
