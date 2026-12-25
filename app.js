@@ -4,6 +4,7 @@ import { createMediaPanel } from './media-panel.js';
 import { createTelemetryPanel } from './telemetry-panel.js';
 import {
   THEMES,
+  buildWeatherProviderConfig,
   getUserConfig,
   loadTheme,
   loadTrayMode,
@@ -319,17 +320,22 @@ async function init() {
     if (lastOutput) wmPanel.render(lastOutput);
   });
 
-  const providers = zebar.createProviderGroup({
+  const providerConfigs = {
     network: { type: 'network', refreshInterval: 2000 },
     glazewm: { type: 'glazewm' },
     systray: { type: 'systray' },
     cpu: { type: 'cpu', refreshInterval: 2000 },
     battery: { type: 'battery', refreshInterval: 15000 },
     memory: { type: 'memory', refreshInterval: 3000 },
-    weather: { type: 'weather', refreshInterval: 1800000 },
     audio: { type: 'audio' },
     media: { type: 'media' },
-  });
+  };
+  const weatherCfg = buildWeatherProviderConfig(userConfig.weather);
+  if (weatherCfg) {
+    providerConfigs.weather = weatherCfg;
+  }
+
+  const providers = zebar.createProviderGroup(providerConfigs);
 
   providers.onOutput(() => renderAll(providers.outputMap));
   renderAll(providers.outputMap);

@@ -8,5 +8,10 @@
   "memoryDisplay": "pct",
   "showAdjacentWorkspaces": true,
   "gpuBatteryPollSec": 15,
+  "weather": {
+    "enabled": true,
+    "latitude": null,
+    "longitude": null
+  },
   "apps": {}
 }

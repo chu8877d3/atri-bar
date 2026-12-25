@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Optional semver override (e.g. 3.1.0)'
+        description: 'Optional semver override (e.g. 3.2.0)'
         required: false
 
 permissions:
@@ -20,10 +20,28 @@ jobs:
     needs: [validate]
     runs-on: windows-latest
     steps:
+      - name: Check publish token
+        id: token
+        shell: pwsh
+        env:
+          ZEBAR_PUBLISH_TOKEN: ${{ secrets.ZEBAR_PUBLISH_TOKEN }}
+        run: |
+          if (-not $env:ZEBAR_PUBLISH_TOKEN) {
+            if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+              throw "ZEBAR_PUBLISH_TOKEN secret is not configured in GitHub repository settings."
+            }
+            Write-Host "ZEBAR_PUBLISH_TOKEN is not configured; skipping Zebar Marketplace publish for this release."
+            "ready=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            "ready=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
       - name: Checkout repository
+        if: steps.token.outputs.ready == 'true'
         uses: actions/checkout@v4
 
       - name: Install Zebar CLI
+        if: steps.token.outputs.ready == 'true'
         shell: pwsh
         run: |
           Write-Host "Installing Zebar v3.3.1 via winget..."
@@ -36,13 +54,11 @@ jobs:
           "ZEBAR_EXE=$zebar" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Publish pack to Zebar Marketplace
+        if: steps.token.outputs.ready == 'true'
         shell: pwsh
         env:
           ZEBAR_PUBLISH_TOKEN: ${{ secrets.ZEBAR_PUBLISH_TOKEN }}
         run: |
-          if (-not $env:ZEBAR_PUBLISH_TOKEN) {
-            throw "ZEBAR_PUBLISH_TOKEN secret is not configured in GitHub repository settings."
-          }
           $args = @(
             "publish",
             "--pack-config", "./zpack.json",

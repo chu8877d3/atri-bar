@@ -64,6 +64,11 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
   "memoryDisplay": "pct",
   "showAdjacentWorkspaces": true,
   "gpuBatteryPollSec": 15,
+  "weather": {
+    "enabled": true,
+    "latitude": null,
+    "longitude": null
+  },
   "apps": {
     "my-app": {
       "name": "My App",
@@ -84,6 +89,7 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
 | `memoryDisplay` | `"pct"` \| `"gb"` | `"pct"` | Default memory unit (`%` or used `GB`; also clickable on the bar) |
 | `showAdjacentWorkspaces` | `true` \| `false` | `true` | Show immediate empty neighbor workspaces (`N - 1`, `N + 1`) for mouse-only navigation |
 | `gpuBatteryPollSec` | `3`–`120` | `15` | `nvidia-smi` polling interval in seconds while on battery |
+| `weather` | object | `{ enabled: true, latitude: null, longitude: null }` | Pass optional fixed coordinates directly to Zebar's weather provider (leave `null` for IP geolocation, or set `enabled: false` to disable) |
 | `apps` | object | `{}` | Per-process display name and `icon` override |
 
 Available `icon` keys: `ai`, `code`, `terminal`, `browser`, `chat`, `folder`, `media`, `game`, `doc`, `shield`, `creative`, `settings`, `default`.
