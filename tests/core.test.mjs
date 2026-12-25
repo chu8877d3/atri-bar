@@ -540,6 +540,9 @@ test('Phase 3 & v3.8: custom local brand icons, font stacks, and audio device no
   assert.match(publishYml, /user-\*\.svg/);
   assert.match(publishYml, /user-\*\.png/);
   const zpack = JSON.parse(fs.readFileSync(path.join(rootDir, 'zpack.json'), 'utf8'));
+  for (const imgPath of zpack.previewImages || []) {
+    assert.ok(fs.existsSync(path.join(rootDir, imgPath)), `previewImage ${imgPath} must exist`);
+  }
   const mainBar = zpack.widgets.find(w => w.name === 'main-bar');
   assert.ok((mainBar.includeFiles || []).includes('user-*.svg'));
   assert.ok((mainBar.includeFiles || []).includes('user-*.png'));

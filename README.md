@@ -15,9 +15,9 @@ A floating top bar for Windows 11, built with **Zebar v3**. Works standalone, or
 - **Localization & custom apps**: Follows system language (`zh` / `en`) for weekdays, common built-in app names, and tooltips; supports per-process display name and icon overrides in `user-config.json`.
 - **Bundled assets**: Inline SVG icons (no Nerd Font required) and locally bundled `zebar@3.3.1` SDK so the bar starts without external CDN requests (weather data still requires network access).
 
-> Note: Currently tested on Windows 11 with a single display at 150% scaling. Other DPI scales and multi-monitor setups have not been tested yet.
+> Note: Live-tested on Windows 11 with a single display at 150% scaling; layout previews have also been checked at 100%, 125%, 150%, and 200% scaling. Multi-monitor setups have not been tested on physical hardware yet.
 
-![System Tray](./resources/showcase-tray.png)
+![Popovers & System Tray](./resources/showcase-popovers.png)
 
 ## Installation
 
