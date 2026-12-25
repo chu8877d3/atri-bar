@@ -149,4 +149,4 @@ All modules follow one interaction grammar: **left-click** opens a panel (or pri
 
 ## License
 
-[MIT](./LICENSE)
+[GPL-3.0](./LICENSE) (aligned with the bundled `zebar@3.3.1` client SDK; see [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md)).
