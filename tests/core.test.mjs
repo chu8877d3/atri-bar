@@ -195,6 +195,10 @@ test('zpack.json includeFiles avoids *.json wildcard and argsRegex rejects trave
 
   for (const w of zpack.widgets) {
     assert.ok(!(w.includeFiles || []).includes('*.json'), `widget ${w.name} must not include *.json`);
+    assert.ok(
+      (w.includeFiles || []).includes('user-*.json'),
+      `widget ${w.name} must allowlist user-*.json so Zebar asset server serves local user-config.json`,
+    );
   }
 
   const mainBar = zpack.widgets.find(w => w.name === 'main-bar');
