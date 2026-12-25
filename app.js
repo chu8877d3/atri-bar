@@ -617,52 +617,76 @@ function renderSystray(output) {
   }
 }
 
+function getMediaSessionKey(session) {
+  if (!session) return '';
+  if (typeof session.sessionId === 'string' && session.sessionId) return session.sessionId;
+  return `${session.title ?? ''}|${session.artist ?? ''}`;
+}
+
+function getValidMediaSessions(media) {
+  if (!media) return [];
+  const rawList = [];
+  if (Array.isArray(media.allSessions)) rawList.push(...media.allSessions);
+  if (media.currentSession) rawList.push(media.currentSession);
+
+  const seen = new Set();
+  const result = [];
+  for (const s of rawList) {
+    if (!s || (!s.title && !s.artist)) continue;
+    const key = getMediaSessionKey(s);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    result.push(s);
+  }
+  return result;
+}
+
 function renderMedia(output) {
   const media = output.media;
-  const allSessions = media?.allSessions ?? [];
-  const activeSmtc =
-    (media?.currentSession?.isPlaying ? media.currentSession : null) ??
-    allSessions.find(s => s?.isPlaying && (s.title || s.artist)) ??
-    null;
-  const idleSmtc =
-    media?.currentSession ??
-    allSessions.find(s => s && (s.title || s.artist)) ??
-    null;
-
+  const sessions = getValidMediaSessions(media);
   const capsule = document.getElementById('media-capsule');
   const divider = document.getElementById('divider-media');
 
-  const smtcSession = activeSmtc || idleSmtc;
-
-  if (smtcSession && (smtcSession.title || smtcSession.artist)) {
-    const label = [smtcSession.title, smtcSession.artist].filter(Boolean).join(' · ');
-    const isPlaying = Boolean(smtcSession.isPlaying);
-    const sig = `smtc|${label}|${isPlaying ? 1 : 0}`;
-    if (capsule.dataset.sig !== sig) {
-      capsule.dataset.sig = sig;
-      capsule.className = 'media-capsule';
-      const playingClass = isPlaying ? 'playing' : '';
-      const playBtnIcon = isPlaying ? ICONS.pause : ICONS.play;
-      const playBtnTitle = isPlaying ? 'Pause' : 'Play';
-
-      capsule.innerHTML = `
-        <span class="eq-bars ${playingClass}" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span class="media-text" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
-        <span class="media-actions">
-          <button type="button" class="media-btn" data-media="prev" title="Previous">${ICONS.prev}</button>
-          <button type="button" class="media-btn" data-media="toggle" title="${playBtnTitle}">${playBtnIcon}</button>
-          <button type="button" class="media-btn" data-media="next" title="Next">${ICONS.next}</button>
-        </span>
-      `;
-    }
-    capsule.classList.remove('hidden');
-    divider.classList.remove('hidden');
+  if (sessions.length === 0) {
+    capsule.dataset.sig = '';
+    delete capsule.dataset.sessionId;
+    capsule.classList.add('hidden');
+    divider.classList.add('hidden');
     return;
   }
 
-  capsule.dataset.sig = '';
-  capsule.classList.add('hidden');
-  divider.classList.add('hidden');
+  const currentKey = getMediaSessionKey(media?.currentSession);
+  const currentInList = currentKey ? sessions.find(s => getMediaSessionKey(s) === currentKey) : null;
+  const smtcSession =
+    (currentInList?.isPlaying ? currentInList : null) ??
+    sessions.find(s => s.isPlaying) ??
+    currentInList ??
+    sessions[0];
+
+  const label = [smtcSession.title, smtcSession.artist].filter(Boolean).join(' · ');
+  const isPlaying = Boolean(smtcSession.isPlaying);
+  const sessionId = typeof smtcSession.sessionId === 'string' ? smtcSession.sessionId : '';
+  const sig = `smtc|${sessionId}|${label}|${isPlaying ? 1 : 0}`;
+  if (capsule.dataset.sig !== sig) {
+    capsule.dataset.sig = sig;
+    capsule.className = 'media-capsule';
+    capsule.dataset.sessionId = sessionId;
+    const playingClass = isPlaying ? 'playing' : '';
+    const playBtnIcon = isPlaying ? ICONS.pause : ICONS.play;
+    const playBtnTitle = isPlaying ? 'Pause' : 'Play';
+
+    capsule.innerHTML = `
+      <span class="eq-bars ${playingClass}" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="media-text" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
+      <span class="media-actions">
+        <button type="button" class="media-btn" data-media="prev" title="Previous">${ICONS.prev}</button>
+        <button type="button" class="media-btn" data-media="toggle" title="${playBtnTitle}">${playBtnIcon}</button>
+        <button type="button" class="media-btn" data-media="next" title="Next">${ICONS.next}</button>
+      </span>
+    `;
+  }
+  capsule.classList.remove('hidden');
+  divider.classList.remove('hidden');
 }
 
 function renderAudio(output) {
@@ -1302,9 +1326,11 @@ function bindEvents() {
     const btn = e.target.closest('[data-media]');
     if (!btn || !lastOutput?.media) return;
     const action = btn.dataset.media;
-    if (action === 'prev') lastOutput.media.previous?.();
-    if (action === 'toggle') lastOutput.media.togglePlayPause?.();
-    if (action === 'next') lastOutput.media.next?.();
+    const sessionId = e.currentTarget.dataset.sessionId;
+    const args = sessionId ? { sessionId } : undefined;
+    if (action === 'prev') lastOutput.media.previous?.(args);
+    if (action === 'toggle') lastOutput.media.togglePlayPause?.(args);
+    if (action === 'next') lastOutput.media.next?.(args);
   });
 
   const toggleBtn = document.getElementById('btn-tray-toggle');
