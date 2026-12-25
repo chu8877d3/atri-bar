@@ -239,12 +239,18 @@ body[data-density='compact'] .brand-img {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  flex-shrink: 0;
   min-width: 0;
+  max-width: 240px;
   overflow-x: auto;
   scrollbar-width: none;
   padding: 2px;
   border-radius: var(--radius-pill);
   background: var(--chip);
+}
+
+body[data-density='compact'] .workspaces {
+  max-width: 196px;
 }
 
 .workspaces::-webkit-scrollbar {
@@ -424,8 +430,8 @@ body[data-density='compact'] .window-list {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-width: 56px;
-  flex: 0 0 auto;
+  min-width: 44px;
+  flex: 0 1 auto;
   max-width: var(--win-max-w, 168px);
   height: var(--pill-height);
   padding: 0 9px 0 7px;
@@ -437,7 +443,7 @@ body[data-density='compact'] .window-list {
 
 body[data-density='compact'] .win-item {
   gap: 4px;
-  min-width: 48px;
+  min-width: 38px;
   padding: 0 7px 0 5.5px;
 }
 
