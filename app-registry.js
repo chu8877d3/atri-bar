@@ -79,21 +79,21 @@ const BUILTIN_APPS = [
   { procs: ['feishu', 'lark'], name: 'Lark', nameZh: '飞书', icon: 'chat' },
   { procs: ['dingtalk'], name: 'DingTalk', nameZh: '钉钉', icon: 'chat' },
 
-  // Music & Media (isPlayer: true drives window-title fallback when SMTC is unavailable)
-  { procs: ['cloudmusic'], classes: ['orpheusbrowserhost'], name: 'NetEase Music', nameZh: '网易云音乐', icon: 'media', isPlayer: true, genericTitles: ['网易云音乐', '桌面歌词', '迷你播放器', 'NetEase Cloud Music'] },
-  { procs: ['qqmusic'], name: 'QQ Music', nameZh: 'QQ音乐', icon: 'media', isPlayer: true, genericTitles: ['QQ音乐', 'QQ Music'] },
-  { procs: ['kugou'], name: 'Kugou', nameZh: '酷狗音乐', icon: 'media', isPlayer: true, genericTitles: ['酷狗音乐'] },
-  { procs: ['kwmusic', 'kuwo'], name: 'Kuwo', nameZh: '酷我音乐', icon: 'media', isPlayer: true, genericTitles: ['酷我音乐'] },
-  { procs: ['soda', 'sodamusic'], name: 'Soda Music', nameZh: '汽水音乐', icon: 'media', isPlayer: true, genericTitles: ['汽水音乐'] },
-  { procs: ['yesplaymusic'], name: 'YesPlayMusic', icon: 'media', isPlayer: true, genericTitles: ['YesPlayMusic'] },
-  { procs: ['lx-music', 'lx-music-desktop'], name: 'LX Music', icon: 'media', isPlayer: true, genericTitles: ['LX Music', '落雪音乐'] },
+  // Music & Media
+  { procs: ['cloudmusic'], classes: ['orpheusbrowserhost'], name: 'NetEase Music', nameZh: '网易云音乐', icon: 'media' },
+  { procs: ['qqmusic'], name: 'QQ Music', nameZh: 'QQ音乐', icon: 'media' },
+  { procs: ['kugou'], name: 'Kugou', nameZh: '酷狗音乐', icon: 'media' },
+  { procs: ['kwmusic', 'kuwo'], name: 'Kuwo', nameZh: '酷我音乐', icon: 'media' },
+  { procs: ['soda', 'sodamusic'], name: 'Soda Music', nameZh: '汽水音乐', icon: 'media' },
+  { procs: ['yesplaymusic'], name: 'YesPlayMusic', icon: 'media' },
+  { procs: ['lx-music', 'lx-music-desktop'], name: 'LX Music', icon: 'media' },
   { procs: ['spotify'], name: 'Spotify', icon: 'media' },
   { procs: ['bilibili'], name: 'Bilibili', nameZh: '哔哩哔哩', icon: 'media' },
   { procs: ['potplayermini64', 'potplayermini'], name: 'PotPlayer', icon: 'media' },
   { procs: ['vlc'], name: 'VLC', icon: 'media' },
   { procs: ['mpv'], name: 'mpv', icon: 'media' },
-  { procs: ['foobar2000'], name: 'foobar2000', icon: 'media', isPlayer: true, genericTitles: ['foobar2000'] },
-  { procs: ['musicbee'], name: 'MusicBee', icon: 'media', isPlayer: true, genericTitles: ['MusicBee'] },
+  { procs: ['foobar2000'], name: 'foobar2000', icon: 'media' },
+  { procs: ['musicbee'], name: 'MusicBee', icon: 'media' },
   { procs: ['obs64'], name: 'OBS', icon: 'media' },
 
   // Documents & Notes
@@ -201,11 +201,7 @@ function mergeOverrideMap(appsObj) {
       procs: [key],
       name: typeof cfg.name === 'string' && cfg.name.trim() ? cfg.name.trim() : undefined,
       icon: typeof cfg.icon === 'string' && APP_ICON_BODIES[cfg.icon] ? cfg.icon : undefined,
-      isPlayer: typeof cfg.isPlayer === 'boolean' ? cfg.isPlayer : undefined,
       disambiguate: typeof cfg.disambiguate === 'string' ? cfg.disambiguate : undefined,
-      genericTitles: Array.isArray(cfg.genericTitles)
-        ? cfg.genericTitles.filter(t => typeof t === 'string' && t.trim())
-        : undefined,
     });
   }
 }
@@ -390,9 +386,7 @@ export function resolveApp(win) {
       iconKind: isSettings ? 'vector' : 'monogram',
       iconType: isSettings ? 'settings' : 'default',
       monogram: extractMonogramGlyph(uwpName),
-      isPlayer: false,
       disambiguate: 'title',
-      genericTitles: [],
     };
   }
 
@@ -403,18 +397,13 @@ export function resolveApp(win) {
     const builtinName = activeLocale === 'zh' ? (builtin?.nameZh ?? builtin?.name) : builtin?.name;
     const name = override?.name ?? builtinName ?? prettifyProcessName(rawProc);
     const iconType = override?.icon ?? builtin?.icon ?? null;
-    const genericTitles = (override?.genericTitles ?? builtin?.genericTitles ?? []).filter(
-      g => typeof g === 'string' && g.trim(),
-    );
     return {
       id: procKey || classKey || 'unknown',
       name,
       iconKind: iconType ? 'vector' : 'monogram',
       iconType: iconType ?? 'default',
       monogram: extractMonogramGlyph(name),
-      isPlayer: override?.isPlayer ?? builtin?.isPlayer ?? false,
       disambiguate: override?.disambiguate ?? builtin?.disambiguate ?? 'title',
-      genericTitles,
     };
   }
 
@@ -430,9 +419,7 @@ export function resolveApp(win) {
     iconKind: 'monogram',
     iconType: 'default',
     monogram: extractMonogramGlyph(fallbackName),
-    isPlayer: false,
     disambiguate: 'title',
-    genericTitles: [],
   };
 }
 
@@ -484,25 +471,4 @@ export function formatWindowLabel(win, appSpec, duplicateCount) {
   }
 
   return rawTitle || appSpec.name;
-}
-
-export function findFallbackMusicPlayer(windows) {
-  for (const win of windows ?? []) {
-    const app = resolveApp(win);
-    if (!app.isPlayer) continue;
-    const raw = String(win.title ?? '').trim();
-    if (!raw) continue;
-    const isGeneric = app.genericTitles.some(g => g.toLowerCase() === raw.toLowerCase());
-    if (isGeneric) continue;
-    const parts = raw.split(/\s+-\s+/).map(s => s.trim()).filter(Boolean);
-    const label = parts.length >= 2 ? `${parts[0]} · ${parts.slice(1).join(' - ')}` : raw;
-    return {
-      id: win.id,
-      appName: app.name,
-      label,
-      rawTitle: raw,
-      stateType: win.state?.type ?? 'tiling',
-    };
-  }
-  return null;
 }

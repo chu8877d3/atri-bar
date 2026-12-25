@@ -1,6 +1,5 @@
 import {
   configureNativeMetaProbe,
-  findFallbackMusicPlayer,
   formatWindowLabel,
   loadUserAppOverrides,
   renderAppIconSvg,
@@ -140,11 +139,6 @@ const ICONS = {
   pause: svg(
     '<rect x="6" y="4" width="4" height="16" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1.2" fill="currentColor" stroke="none"/>',
     10,
-  ),
-  musicNote: svg(
-    '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
-    12,
-    'media-note',
   ),
   volMute: svg(
     '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>',
@@ -635,11 +629,10 @@ function renderMedia(output) {
     allSessions.find(s => s && (s.title || s.artist)) ??
     null;
 
-  const fallbackPlayer = activeSmtc ? null : findFallbackMusicPlayer(output.glazewm?.allWindows);
   const capsule = document.getElementById('media-capsule');
   const divider = document.getElementById('divider-media');
 
-  const smtcSession = activeSmtc || (!fallbackPlayer ? idleSmtc : null);
+  const smtcSession = activeSmtc || idleSmtc;
 
   if (smtcSession && (smtcSession.title || smtcSession.artist)) {
     const label = [smtcSession.title, smtcSession.artist].filter(Boolean).join(' · ');
@@ -648,7 +641,6 @@ function renderMedia(output) {
     if (capsule.dataset.sig !== sig) {
       capsule.dataset.sig = sig;
       capsule.className = 'media-capsule';
-      delete capsule.dataset.playerWinId;
       const playingClass = isPlaying ? 'playing' : '';
       const playBtnIcon = isPlaying ? ICONS.pause : ICONS.play;
       const playBtnTitle = isPlaying ? 'Pause' : 'Play';
@@ -668,25 +660,7 @@ function renderMedia(output) {
     return;
   }
 
-  if (fallbackPlayer) {
-    const sig = `win|${fallbackPlayer.id}|${fallbackPlayer.label}`;
-    if (capsule.dataset.sig !== sig) {
-      capsule.dataset.sig = sig;
-      capsule.className = 'media-capsule fallback';
-      capsule.dataset.playerWinId = fallbackPlayer.id;
-      const tip = `${fallbackPlayer.rawTitle}\n${fallbackPlayer.appName} (Click to focus; install BetterNCM + InfLink-rs for full SMTC controls)`;
-      capsule.innerHTML = `
-        ${ICONS.musicNote}
-        <span class="media-text" title="${escapeHtml(tip)}">${escapeHtml(fallbackPlayer.label)}</span>
-      `;
-    }
-    capsule.classList.remove('hidden');
-    divider.classList.remove('hidden');
-    return;
-  }
-
   capsule.dataset.sig = '';
-  delete capsule.dataset.playerWinId;
   capsule.classList.add('hidden');
   divider.classList.add('hidden');
 }
@@ -1324,31 +1298,13 @@ function bindEvents() {
     { passive: false },
   );
 
-  document.getElementById('media-capsule').addEventListener('click', async e => {
+  document.getElementById('media-capsule').addEventListener('click', e => {
     const btn = e.target.closest('[data-media]');
-    if (btn && lastOutput?.media) {
-      const action = btn.dataset.media;
-      if (action === 'prev') lastOutput.media.previous?.();
-      if (action === 'toggle') lastOutput.media.togglePlayPause?.();
-      if (action === 'next') lastOutput.media.next?.();
-      return;
-    }
-
-    const winId = e.currentTarget.dataset.playerWinId;
-    if (winId && lastOutput?.glazewm) {
-      const wm = lastOutput.glazewm;
-      const ownerWs = (wm.allWorkspaces ?? wm.currentWorkspaces ?? []).find(ws =>
-        collectWindows(ws).some(w => w.id === winId),
-      );
-      if (ownerWs && !ownerWs.isDisplayed) {
-        await wm.runCommand(`focus --workspace ${ownerWs.name}`);
-      }
-      const freshTarget = (lastOutput?.glazewm?.allWindows ?? wm.allWindows ?? []).find(w => w.id === winId);
-      if (freshTarget?.state?.type === 'minimized') {
-        await wm.runCommand('toggle-minimized', winId);
-      }
-      await wm.runCommand(`focus --container-id ${winId}`);
-    }
+    if (!btn || !lastOutput?.media) return;
+    const action = btn.dataset.media;
+    if (action === 'prev') lastOutput.media.previous?.();
+    if (action === 'toggle') lastOutput.media.togglePlayPause?.();
+    if (action === 'next') lastOutput.media.next?.();
   });
 
   const toggleBtn = document.getElementById('btn-tray-toggle');
