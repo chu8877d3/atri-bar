@@ -80,6 +80,18 @@ export const ICONS = {
     '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
     13,
   ),
+  mic: svg(
+    '<rect x="9" y="2.8" width="6" height="11" rx="3"/><path d="M5.5 10.8a6.5 6.5 0 0 0 13 0"/><line x1="12" y1="17.3" x2="12" y2="21"/><line x1="8.8" y1="21" x2="15.2" y2="21"/>',
+    13,
+  ),
+  micOff: svg(
+    '<line x1="2.5" y1="2.5" x2="21.5" y2="21.5"/><path d="M9 9v1.8a3 3 0 0 0 5.1 2.1"/><path d="M15 9.3V5.8a3 3 0 0 0-5.4-1.8"/><path d="M5.5 10.8a6.5 6.5 0 0 0 10.6 5"/><line x1="12" y1="17.3" x2="12" y2="21"/><line x1="8.8" y1="21" x2="15.2" y2="21"/>',
+    13,
+  ),
+  palette: svg(
+    '<path d="M12 3a9 9 0 0 0 0 18h1.4a2.2 2.2 0 0 0 1.6-3.7 1.8 1.8 0 0 1 1.3-3h1.5A3.2 3.2 0 0 0 21 11a8 8 0 0 0-9-8z"/><circle cx="7.8" cy="10.2" r="1" fill="currentColor" stroke="none"/><circle cx="11.4" cy="7.6" r="1" fill="currentColor" stroke="none"/><circle cx="15.6" cy="9.2" r="1" fill="currentColor" stroke="none"/>',
+    13,
+  ),
   ethernet: svg(
     '<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/><line x1="7" y1="8" x2="7" y2="11"/><line x1="10.3" y1="8" x2="10.3" y2="11"/><line x1="13.7" y1="8" x2="13.7" y2="11"/><line x1="17" y1="8" x2="17" y2="11"/>',
     13,

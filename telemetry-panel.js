@@ -1,3 +1,4 @@
+import { collectAudioDevices, computeAudioPopoverSize } from './audio-panel.js';
 import { broadcastMessage } from './tray-core.js';
 import {
   ICONS,
@@ -134,7 +135,11 @@ export function createTelemetryPanel(deps) {
     const strings = deps.getStrings();
     const vol = Math.max(0, Math.min(100, Math.round(dev.volume)));
     const isMuted = Boolean(dev.isMuted);
-    const sig = `${strings.locale}|${dev.name ?? ''}|${vol}|${isMuted ? 1 : 0}`;
+    const micDev = output?.audio?.defaultRecordingDevice;
+    const hasMic = Boolean(micDev);
+    const micMuted = Boolean(micDev?.isMuted);
+    const popoverOpen = Boolean(deps.popoverBridge?.isPanelOpen('audio'));
+    const sig = `${strings.locale}|${dev.name ?? ''}|${vol}|${isMuted ? 1 : 0}|${hasMic ? 1 : 0}|${micMuted ? 1 : 0}|${popoverOpen ? 1 : 0}`;
     if (el.dataset.sig === sig) return;
     el.dataset.sig = sig;
 
@@ -147,10 +152,15 @@ export function createTelemetryPanel(deps) {
       icon = ICONS.volMid;
     }
 
-    el.className = `module interactive ${isMuted ? 'muted' : 'state-blush'}`;
-    el.title = strings.audioTip(dev.name, isMuted, vol);
+    el.className = `module interactive ${isMuted ? 'muted' : 'state-blush'}${popoverOpen ? ' popover-open' : ''}`;
+    if (popoverOpen) {
+      el.removeAttribute('title');
+    } else {
+      el.title = strings.audioTip(dev.name, isMuted, vol, micMuted, hasMic);
+    }
     const barWidth = isMuted ? 0 : vol;
-    el.innerHTML = `${icon}<span class="vol-track"><span class="vol-fill" style="width:${barWidth}%"></span></span><span class="vol-val">${isMuted ? 'MUTE' : `${vol}%`}</span>`;
+    const micDot = micMuted ? '<span class="mic-muted-dot" aria-hidden="true"></span>' : '';
+    el.innerHTML = `${icon}<span class="vol-track"><span class="vol-fill" style="width:${barWidth}%"></span></span><span class="vol-val">${isMuted ? 'MUTE' : `${vol}%`}</span>${micDot}`;
   }
 
   function renderNetwork(output) {
@@ -630,6 +640,37 @@ export function createTelemetryPanel(deps) {
       if (!audio?.setMute || !dev) return;
       const opts = dev.deviceId ? { deviceId: dev.deviceId } : undefined;
       audio.setMute(!dev.isMuted, opts);
+    });
+
+    audioEl.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      deps.popoverBridge?.togglePanel(
+        'audio',
+        () => audioEl,
+        () => {
+          const { playback, recording } = collectAudioDevices(deps.getLastOutput()?.audio);
+          return computeAudioPopoverSize(playback.length, recording.length);
+        },
+      );
+    });
+
+    audioEl.addEventListener('auxclick', e => {
+      if (e.button !== 1) return;
+      const audio = deps.getLastOutput()?.audio;
+      const mic = audio?.defaultRecordingDevice;
+      if (!audio?.setMute || !mic) return;
+      e.preventDefault();
+      const nextMuted = !mic.isMuted;
+      const devId = mic.deviceId ?? mic.id;
+      const opts = devId ? { deviceId: devId } : undefined;
+      audio.setMute(nextMuted, opts);
+      const strings = deps.getStrings();
+      deps.showToast(nextMuted ? strings.micToastMuted : strings.micToastLive);
+    });
+
+    deps.popoverBridge?.onStateChange(() => {
+      const lastOutput = deps.getLastOutput();
+      if (lastOutput) renderAudio(lastOutput);
     });
 
     audioEl.addEventListener(
