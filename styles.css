@@ -614,28 +614,6 @@ body[data-density='compact'] .media-capsule {
   padding: 0 4px 0 6px;
 }
 
-.media-capsule.fallback {
-  padding-right: 9px;
-  cursor: pointer;
-  transition: filter 0.14s ease, transform 0.12s ease;
-}
-
-body[data-density='compact'] .media-capsule.fallback {
-  padding-right: 7px;
-}
-
-.media-capsule.fallback:hover {
-  filter: brightness(1.06);
-}
-
-.media-capsule.fallback:active {
-  transform: scale(0.97);
-}
-
-.media-note {
-  color: var(--blush);
-}
-
 .eq-bars {
   display: inline-flex;
   align-items: flex-end;
@@ -663,6 +641,11 @@ body[data-density='compact'] .media-capsule.fallback {
 
 .eq-bars.playing span:nth-child(3) {
   animation: eqWave 0.66s ease-in-out 0.28s infinite;
+}
+
+.media-capsule.can-focus .media-text,
+.media-capsule.can-focus .eq-bars {
+  cursor: pointer;
 }
 
 .media-text {

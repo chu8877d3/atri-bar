@@ -1,6 +1,5 @@
 import {
   configureNativeMetaProbe,
-  findFallbackMusicPlayer,
   formatWindowLabel,
   loadUserAppOverrides,
   renderAppIconSvg,
@@ -140,11 +139,6 @@ const ICONS = {
   pause: svg(
     '<rect x="6" y="4" width="4" height="16" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1.2" fill="currentColor" stroke="none"/>',
     10,
-  ),
-  musicNote: svg(
-    '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
-    12,
-    'media-note',
   ),
   volMute: svg(
     '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>',
@@ -623,72 +617,195 @@ function renderSystray(output) {
   }
 }
 
+let selectedMediaKey = null;
+let prevPlayingMediaKeys = new Set();
+
+function getMediaSessionKey(session) {
+  if (!session) return '';
+  if (typeof session.sessionId === 'string' && session.sessionId) return session.sessionId;
+  return `${session.title ?? ''}|${session.artist ?? ''}`;
+}
+
+function getValidMediaSessions(media) {
+  if (!media) return [];
+  const rawList = [];
+  if (Array.isArray(media.allSessions)) rawList.push(...media.allSessions);
+  if (media.currentSession) rawList.push(media.currentSession);
+
+  const seen = new Set();
+  const result = [];
+  for (const s of rawList) {
+    if (!s || (!s.title && !s.artist)) continue;
+    const key = getMediaSessionKey(s);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    result.push(s);
+  }
+  return result;
+}
+
+function extractSessionProcHints(sessionId) {
+  const raw = String(sessionId ?? '').trim();
+  if (!raw) return [];
+  const leaf = raw.replace(/^.*[\\/]/, '');
+  const hints = new Set();
+
+  const pushClean = val => {
+    const clean = String(val ?? '')
+      .replace(/\.exe$/i, '')
+      .replace(/_[a-z0-9]{10,}$/i, '')
+      .trim()
+      .toLowerCase();
+    if (!clean) return;
+    hints.add(clean);
+    const dotLast = clean.split('.').pop();
+    if (dotLast && dotLast.length >= 2) hints.add(dotLast);
+    if (clean.includes('msedge')) hints.add('msedge');
+    if (clean.includes('chrome')) hints.add('chrome');
+    if (clean.includes('firefox')) hints.add('firefox');
+    if (clean.includes('brave')) hints.add('brave');
+    if (clean.includes('spotify')) hints.add('spotify');
+    if (clean.includes('cloudmusic')) hints.add('cloudmusic');
+    if (clean.includes('qqmusic')) hints.add('qqmusic');
+    if (clean.includes('bilibili')) hints.add('bilibili');
+  };
+
+  for (const part of leaf.split('!')) {
+    pushClean(part);
+  }
+  return Array.from(hints);
+}
+
+function findMediaSourceWindow(session, windows) {
+  const list = Array.isArray(windows) ? windows : [];
+  if (!session || list.length === 0) return null;
+
+  const titleNeedle = String(session.title ?? '').trim().toLowerCase();
+  const hints = extractSessionProcHints(session.sessionId);
+
+  if (hints.length > 0) {
+    const exact = list.filter(w => {
+      const p = String(w.processName ?? '').replace(/\.exe$/i, '').toLowerCase();
+      return p && hints.includes(p);
+    });
+    const candidates =
+      exact.length > 0
+        ? exact
+        : list.filter(w => {
+            const p = String(w.processName ?? '').replace(/\.exe$/i, '').toLowerCase();
+            return p && hints.some(h => h.length >= 3 && (p.includes(h) || h.includes(p)));
+          });
+
+    if (candidates.length === 1) return candidates[0];
+    if (candidates.length > 1) {
+      if (titleNeedle.length >= 2) {
+        const byTitle = candidates.find(w => String(w.title ?? '').toLowerCase().includes(titleNeedle));
+        if (byTitle) return byTitle;
+      }
+      return candidates[0];
+    }
+  }
+
+  if (titleNeedle.length >= 3) {
+    return list.find(w => String(w.title ?? '').toLowerCase().includes(titleNeedle)) ?? null;
+  }
+
+  return null;
+}
+
+function resolveMediaSourceName(session, matchedWin) {
+  if (matchedWin) {
+    return resolveApp(matchedWin).name;
+  }
+  const hints = extractSessionProcHints(session?.sessionId);
+  if (hints.length > 0) {
+    return resolveApp({ processName: hints[0] }).name;
+  }
+  return '';
+}
+
 function renderMedia(output) {
   const media = output.media;
-  const allSessions = media?.allSessions ?? [];
-  const activeSmtc =
-    (media?.currentSession?.isPlaying ? media.currentSession : null) ??
-    allSessions.find(s => s?.isPlaying && (s.title || s.artist)) ??
-    null;
-  const idleSmtc =
-    media?.currentSession ??
-    allSessions.find(s => s && (s.title || s.artist)) ??
-    null;
-
-  const fallbackPlayer = activeSmtc ? null : findFallbackMusicPlayer(output.glazewm?.allWindows);
+  const sessions = getValidMediaSessions(media);
   const capsule = document.getElementById('media-capsule');
   const divider = document.getElementById('divider-media');
 
-  const smtcSession = activeSmtc || (!fallbackPlayer ? idleSmtc : null);
-
-  if (smtcSession && (smtcSession.title || smtcSession.artist)) {
-    const label = [smtcSession.title, smtcSession.artist].filter(Boolean).join(' · ');
-    const isPlaying = Boolean(smtcSession.isPlaying);
-    const sig = `smtc|${label}|${isPlaying ? 1 : 0}`;
-    if (capsule.dataset.sig !== sig) {
-      capsule.dataset.sig = sig;
-      capsule.className = 'media-capsule';
-      delete capsule.dataset.playerWinId;
-      const playingClass = isPlaying ? 'playing' : '';
-      const playBtnIcon = isPlaying ? ICONS.pause : ICONS.play;
-      const playBtnTitle = isPlaying ? 'Pause' : 'Play';
-
-      capsule.innerHTML = `
-        <span class="eq-bars ${playingClass}" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span class="media-text" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
-        <span class="media-actions">
-          <button type="button" class="media-btn" data-media="prev" title="Previous">${ICONS.prev}</button>
-          <button type="button" class="media-btn" data-media="toggle" title="${playBtnTitle}">${playBtnIcon}</button>
-          <button type="button" class="media-btn" data-media="next" title="Next">${ICONS.next}</button>
-        </span>
-      `;
-    }
-    capsule.classList.remove('hidden');
-    divider.classList.remove('hidden');
+  if (sessions.length === 0) {
+    selectedMediaKey = null;
+    prevPlayingMediaKeys.clear();
+    capsule.dataset.sig = '';
+    delete capsule.dataset.sessionId;
+    delete capsule.dataset.playerWinId;
+    capsule.classList.add('hidden');
+    divider.classList.add('hidden');
     return;
   }
 
-  if (fallbackPlayer) {
-    const sig = `win|${fallbackPlayer.id}|${fallbackPlayer.label}`;
-    if (capsule.dataset.sig !== sig) {
-      capsule.dataset.sig = sig;
-      capsule.className = 'media-capsule fallback';
-      capsule.dataset.playerWinId = fallbackPlayer.id;
-      const tip = `${fallbackPlayer.rawTitle}\n${fallbackPlayer.appName} (Click to focus; install BetterNCM + InfLink-rs for full SMTC controls)`;
-      capsule.innerHTML = `
-        ${ICONS.musicNote}
-        <span class="media-text" title="${escapeHtml(tip)}">${escapeHtml(fallbackPlayer.label)}</span>
-      `;
-    }
-    capsule.classList.remove('hidden');
-    divider.classList.remove('hidden');
-    return;
+  const newlyPlaying = sessions.find(s => s.isPlaying && !prevPlayingMediaKeys.has(getMediaSessionKey(s)));
+  const currentSelected = selectedMediaKey
+    ? sessions.find(s => getMediaSessionKey(s) === selectedMediaKey)
+    : null;
+
+  let smtcSession = null;
+  if (newlyPlaying) {
+    smtcSession = newlyPlaying;
+  } else if (currentSelected) {
+    smtcSession = currentSelected;
+  } else {
+    const currentKey = getMediaSessionKey(media?.currentSession);
+    const currentInList = currentKey ? sessions.find(s => getMediaSessionKey(s) === currentKey) : null;
+    smtcSession =
+      (currentInList?.isPlaying ? currentInList : null) ??
+      sessions.find(s => s.isPlaying) ??
+      currentInList ??
+      sessions[0];
   }
 
-  capsule.dataset.sig = '';
-  delete capsule.dataset.playerWinId;
-  capsule.classList.add('hidden');
-  divider.classList.add('hidden');
+  selectedMediaKey = getMediaSessionKey(smtcSession);
+  prevPlayingMediaKeys = new Set(sessions.filter(s => s.isPlaying).map(getMediaSessionKey));
+
+  const sessionIdx = sessions.findIndex(s => getMediaSessionKey(s) === selectedMediaKey);
+  const label = [smtcSession.title, smtcSession.artist].filter(Boolean).join(' · ');
+  const isPlaying = Boolean(smtcSession.isPlaying);
+  const sessionId = typeof smtcSession.sessionId === 'string' ? smtcSession.sessionId : '';
+  const sourceWin = findMediaSourceWindow(smtcSession, output.glazewm?.allWindows);
+  const sourceName = resolveMediaSourceName(smtcSession, sourceWin);
+  const sourceHeader = sourceName
+    ? sessions.length > 1
+      ? `${sourceName} (${sessionIdx + 1}/${sessions.length})`
+      : sourceName
+    : sessions.length > 1
+      ? `Source ${sessionIdx + 1}/${sessions.length}`
+      : '';
+  const hintParts = [];
+  if (sourceWin) hintParts.push('Left-click focus');
+  if (sessions.length > 1) hintParts.push('Right-click switch');
+  const secondLine = [sourceHeader, ...hintParts].filter(Boolean).join(' · ');
+  const tip = secondLine ? `${label}\n${secondLine}` : label;
+  const sourceWinId = sourceWin?.id ?? '';
+  const sig = `smtc|${selectedMediaKey}|${label}|${isPlaying ? 1 : 0}|${sessionIdx}/${sessions.length}|${sourceName}|${sourceWinId}`;
+  if (capsule.dataset.sig !== sig) {
+    capsule.dataset.sig = sig;
+    capsule.className = sourceWinId ? 'media-capsule can-focus' : 'media-capsule';
+    capsule.dataset.sessionId = sessionId;
+    if (sourceWinId) capsule.dataset.playerWinId = sourceWinId;
+    else delete capsule.dataset.playerWinId;
+    const playingClass = isPlaying ? 'playing' : '';
+    const playBtnIcon = isPlaying ? ICONS.pause : ICONS.play;
+    const playBtnTitle = isPlaying ? 'Pause' : 'Play';
+
+    capsule.innerHTML = `
+      <span class="eq-bars ${playingClass}" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="media-text" title="${escapeHtml(tip)}">${escapeHtml(label)}</span>
+      <span class="media-actions">
+        <button type="button" class="media-btn" data-media="prev" title="Previous">${ICONS.prev}</button>
+        <button type="button" class="media-btn" data-media="toggle" title="${playBtnTitle}">${playBtnIcon}</button>
+        <button type="button" class="media-btn" data-media="next" title="Next">${ICONS.next}</button>
+      </span>
+    `;
+  }
+  capsule.classList.remove('hidden');
+  divider.classList.remove('hidden');
 }
 
 function renderAudio(output) {
@@ -1324,13 +1441,16 @@ function bindEvents() {
     { passive: false },
   );
 
-  document.getElementById('media-capsule').addEventListener('click', async e => {
+  const mediaCapsuleEl = document.getElementById('media-capsule');
+  mediaCapsuleEl.addEventListener('click', async e => {
     const btn = e.target.closest('[data-media]');
     if (btn && lastOutput?.media) {
       const action = btn.dataset.media;
-      if (action === 'prev') lastOutput.media.previous?.();
-      if (action === 'toggle') lastOutput.media.togglePlayPause?.();
-      if (action === 'next') lastOutput.media.next?.();
+      const sessionId = e.currentTarget.dataset.sessionId;
+      const args = sessionId ? { sessionId } : undefined;
+      if (action === 'prev') lastOutput.media.previous?.(args);
+      if (action === 'toggle') lastOutput.media.togglePlayPause?.(args);
+      if (action === 'next') lastOutput.media.next?.(args);
       return;
     }
 
@@ -1349,6 +1469,17 @@ function bindEvents() {
       }
       await wm.runCommand(`focus --container-id ${winId}`);
     }
+  });
+
+  mediaCapsuleEl.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (!lastOutput?.media) return;
+    const sessions = getValidMediaSessions(lastOutput.media);
+    if (sessions.length <= 1) return;
+    const curIdx = sessions.findIndex(s => getMediaSessionKey(s) === selectedMediaKey);
+    const nextIdx = curIdx >= 0 ? (curIdx + 1) % sessions.length : 0;
+    selectedMediaKey = getMediaSessionKey(sessions[nextIdx]);
+    renderMedia(lastOutput);
   });
 
   const toggleBtn = document.getElementById('btn-tray-toggle');
