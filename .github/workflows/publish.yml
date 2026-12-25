@@ -59,6 +59,9 @@ jobs:
         env:
           ZEBAR_PUBLISH_TOKEN: ${{ secrets.ZEBAR_PUBLISH_TOKEN }}
         run: |
+          if ((Test-Path './user-config.json') -or (Test-Path './user-apps.json')) {
+            throw "Refusing to publish while personal user-config.json or user-apps.json exists in the workspace."
+          }
           $args = @(
             "publish",
             "--pack-config", "./zpack.json",
