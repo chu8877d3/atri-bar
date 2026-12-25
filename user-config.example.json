@@ -2,6 +2,8 @@
   "locale": "auto",
   "density": "regular",
   "font": "mono",
+  "fontFamily": "",
+  "monoFontFamily": "",
   "brandIcon": "windows",
   "themeCycle": [],
   "autoTheme": {

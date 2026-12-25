@@ -1,4 +1,3 @@
-import { APPEARANCE_POPOVER_SIZE } from './appearance-panel.js';
 import { configureNativeMetaProbe, loadUserAppOverrides, setAppLocale } from './app-registry.js';
 import {
   CALENDAR_POPOVER_SIZE,
@@ -15,13 +14,14 @@ import { WEEKDAYS, createStrings } from './i18n.js';
 import { createMediaPanel } from './media-panel.js';
 import { createPopoverBridge } from './popover-bridge.js';
 import { createTelemetryPanel } from './telemetry-panel.js';
+import { THEME_POPOVER_SIZE } from './theme-panel.js';
 import {
   THEMES,
+  applyCustomFonts,
   buildWeatherProviderConfig,
   getThemeCycle,
   getUserConfig,
   isDarkTheme,
-  loadAppearanceOverrides,
   loadTheme,
   loadTrayMode,
   loadTrayPrefs,
@@ -161,19 +161,6 @@ function applyBrandIcon(brandIcon) {
   }
 }
 
-function getEffectiveBrandIcon(overrides = loadAppearanceOverrides(userConfig)) {
-  return overrides?.brandIcon || userConfig.brandIcon;
-}
-
-function applyEffectiveAppearance(overrides = loadAppearanceOverrides(userConfig)) {
-  const autoCompact = window.innerHeight > 0 && window.innerHeight <= 48 ? 'compact' : userConfig.density;
-  const nextDensity = overrides?.density || autoCompact;
-  const nextFont = overrides?.font || userConfig.font;
-  applyAppearance(nextDensity, nextFont);
-  applyBrandIcon(getEffectiveBrandIcon(overrides));
-  if (lastOutput) wmPanel.render(lastOutput);
-}
-
 function applyCenterVisibility() {
   const modules = userConfig.modules ?? {};
   const clockBtn = document.getElementById('btn-clock');
@@ -255,9 +242,9 @@ function renderAll(output) {
 
 function bindEvents() {
   const themeBtn = document.getElementById('btn-theme');
-  applyBrandIcon(getEffectiveBrandIcon());
+  applyBrandIcon(userConfig.brandIcon);
   themeBtn.addEventListener('click', () => {
-    popoverBridge.togglePanel('appearance', () => themeBtn, () => APPEARANCE_POPOVER_SIZE);
+    popoverBridge.togglePanel('theme', () => themeBtn, () => THEME_POPOVER_SIZE);
   });
   themeBtn.addEventListener('contextmenu', e => {
     e.preventDefault();
@@ -302,9 +289,9 @@ function bindEvents() {
     if (isCalOpen) clockBtn.removeAttribute('title');
     else clockBtn.title = strings.clockTitle;
 
-    const isAppOpen = openPanel === 'appearance';
-    themeBtn.classList.toggle('popover-open', isAppOpen);
-    if (isAppOpen) themeBtn.removeAttribute('title');
+    const isThemeOpen = openPanel === 'theme';
+    themeBtn.classList.toggle('popover-open', isThemeOpen);
+    if (isThemeOpen) themeBtn.removeAttribute('title');
     else themeBtn.title = strings.themeButtonTitle;
   });
 
@@ -317,8 +304,6 @@ function bindEvents() {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'THEME_CHANGED' && msg.theme && msg.theme !== currentTheme) {
       applyTheme(msg.theme, false, false);
-    } else if (msg.type === 'APPEARANCE_CHANGED') {
-      applyEffectiveAppearance(msg.overrides ?? loadAppearanceOverrides(userConfig));
     } else if (msg.type === 'TIMER_STATE_CHANGED') {
       timerState = msg.timer ?? loadTimerState();
       updateTimerBadge(Date.now());
@@ -438,11 +423,11 @@ async function init() {
   userConfig = await loadUserConfig();
   loadUserCustomCss();
   applyLocale(resolveLocale(localeParam || userConfig.locale));
-  const overrides = loadAppearanceOverrides(userConfig);
   const resolvedDensity =
-    densityParam || overrides.density || (window.innerHeight > 0 && window.innerHeight <= 48 ? 'compact' : userConfig.density);
-  applyAppearance(resolvedDensity, fontParam || overrides.font || userConfig.font);
-  applyBrandIcon(brandParam || overrides.brandIcon || userConfig.brandIcon);
+    densityParam || (window.innerHeight > 0 && window.innerHeight <= 48 ? 'compact' : userConfig.density);
+  applyAppearance(resolvedDensity, fontParam || userConfig.font);
+  applyCustomFonts(userConfig);
+  applyBrandIcon(brandParam || userConfig.brandIcon);
   applyCenterVisibility();
   if (!themeParam) {
     setupAutoTheme();

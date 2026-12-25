@@ -9,7 +9,7 @@
 ## 功能
 
 - **6 套主题与 2 种布局尺寸**：内置 3 套浅色（`CLOUD`、`SAKURA`、`MATCHA`）与 3 套深色（`MIDNIGHT`、`TWILIGHT`、`OBSIDIAN`）配色，支持自定义轮换列表、跟随系统深浅色切换及自定义左侧标识；布局密度（`regular` / `compact`）与数字字体（`mono` / `sans`）可独立配置。
-- **单浮窗多面板**：复用同一枚预热悬浮窗口（不额外增加 WebView2 进程），所有带面板的模块统一左键打开——左上角图标（外观快切）、时钟（月历与专注计时）、托盘按钮 `⌄`（悬浮托盘）与音量（音频与麦克风混音）；右键负责不弹面板的高频快捷切换。
+- **单浮窗多面板**：复用同一枚预热悬浮窗口（不额外增加 WebView2 进程），所有带浮卡的模块统一左键打开——左上角图标（主题选择）、时钟（月历与专注计时）、托盘按钮 `⌄`（悬浮托盘）与音量（音频与麦克风混音）；右键负责不弹面板的高频快捷切换。
 - **系统状态监控**：显示 CPU、内存（点击 `MEM` 切换百分比与已用 `GB`）、NVIDIA 显卡（通过 `nvidia-smi` 读取，无独显时自动隐藏，右键可暂停轮询）、电池、网络及天气。
 - **媒体控制**：基于 Windows SMTC 提供可选播放控制键（`mediaShowControls`），长歌名悬停滚动显示，左键聚焦来源窗口（需配合 GlazeWM 且匹配到对应窗口），中键播放/暂停，右键或滚轮在多个播放源间切换（若播放器未显示，请确认已在播放器设置中开启 SMTC）。
 - **中英文与自定义应用**：跟随系统语言切换星期、常见系统应用名称和提示文案，并支持按进程名自定义显示名称与图标。
@@ -58,6 +58,8 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
   "locale": "auto",
   "density": "regular",
   "font": "mono",
+  "fontFamily": "",
+  "monoFontFamily": "",
   "brandIcon": "windows",
   "themeCycle": [],
   "autoTheme": {
@@ -87,7 +89,9 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 - `locale`：`"auto"`（跟随系统语言）、`"zh"` 或 `"en"`，用于控制星期、内置应用名及提示文案。
 - `density`：`"regular"`（标准尺寸，34px 岛高）或 `"compact"`（紧凑尺寸，28px 岛高），与 `font` 相互独立。
 - `font`：`"mono"`（等宽数字）或 `"sans"`（无衬线黑体，保留等宽数字对齐）。
-- `brandIcon`：左侧按钮图标，可选 `windows`、`sparkle`、`cat`、`cherry`、`terminal`、`prism`，或填写 1～2 个自定义字符。
+- `fontFamily`：可选，自定义界面字体名（如 `"MiSans"`、`"Inter, HarmonyOS Sans SC"`），留空走默认字体栈。
+- `monoFontFamily`：可选，自定义数字/等宽字体名（如 `"Maple Mono"`、`"Fira Code"`），留空跟随 `font` 设置。
+- `brandIcon`：左侧按钮图标，可选内置名（`windows`/`sparkle`/`cat`/`cherry`/`terminal`/`prism`）、1～2 个自定义字符，或放在本目录下的本地图标文件（如 `"./user-brand.svg"` / `"./user-logo.png"`，命名需以 `user-` 开头，已自动加入 `.gitignore`）。
 - `themeCycle`：左键/滚轮轮换的主题列表（留空则轮换全部 6 套）。
 - `autoTheme`：`enabled: true` 时跟随 Windows 深浅色自动切换 `light` / `dark` 主题；这两个主题同时也作为右键昼夜互切的目标。
 - `trayMode`：`"popover"`（悬浮面板）或 `"inline"`（顶栏内展开），右键托盘按钮也可切换。
@@ -118,7 +122,7 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 
 全栏遵循同一套键位规则：**左键**打开面板（或主切换），**右键**执行快捷切换，**中键**直达开关或关闭，**滚轮**前后翻页或连续调节。
 
-- **左侧标识图标**：左键打开外观快切面板；右键昼夜互切；滚轮前后翻切主题。
+- **左侧标识图标**：左键打开主题选择器；右键昼夜互切；滚轮前后翻切主题。
 - **工作区**：左键切换；滚轮翻页。
 - **窗口列表**：左键聚焦或最小化；右键切换居中浮动；中键关闭。
 - **媒体与时钟**：左键时钟打开月历与专注计时；右键时钟开关秒数；中键时钟直接启停计时。左键歌名聚焦来源窗口；长歌名悬停自动滚动；右键或滚轮切换 SMTC 播放源；中键播放/暂停。

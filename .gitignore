@@ -8,4 +8,6 @@ desktop.ini
 user-config.json
 user-apps.json
 user-custom.css
+user-*.svg
+user-*.png
 

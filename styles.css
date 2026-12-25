@@ -195,6 +195,19 @@ body[data-density='compact'] .brand-glyph {
   font-size: 11px;
 }
 
+.brand-img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+body[data-density='compact'] .brand-img {
+  width: 12px;
+  height: 12px;
+}
+
 .theme-toast {
   position: absolute;
   left: 34px;

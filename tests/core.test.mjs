@@ -36,10 +36,9 @@ const {
 } = await import('../media-utils.js');
 
 const { createStrings } = await import('../i18n.js');
-const { formatRate, formatDurationMs, buildSparkPaths, escapeHtml, renderBrandIcon } = await import('../ui-icons.js');
+const { formatRate, formatDurationMs, buildSparkPaths, escapeHtml, renderBrandIcon, parseLocalBrandAsset } = await import('../ui-icons.js');
 const { collectWindows, buildDisplayWorkspaces } = await import('../wm-panel.js');
 const { parseNvidiaLine, formatKeyboardLayout, extractPrimaryIpv4, nextNetworkView } = await import('../telemetry-panel.js');
-const { buildAppearanceConfigSnippet } = await import('../appearance-panel.js');
 const { collectAudioDevices, computeAudioPopoverSize } = await import('../audio-panel.js');
 const { clampPopoverPhysX } = await import('../popover-bridge.js');
 const {
@@ -74,9 +73,8 @@ const {
   getThemeCycle,
   loadUserConfig,
   loadUserCustomCss,
-  loadAppearanceOverrides,
-  saveAppearanceOverrides,
-  resetAppearanceOverrides,
+  sanitizeFontFamily,
+  buildFontStack,
   loadTrayMode,
   saveTrayMode,
   loadTrayPrefs,
@@ -513,23 +511,38 @@ test('Phase 2: focus timer state machine and popover anchor clamping', () => {
   assert.equal(clampPopoverPhysX(2600, 300, 2560, 1920, 4), 2564);
 });
 
-test('Phase 3: appearance overrides yield to user-config edits and audio devices normalize cleanly', () => {
-  memStorage.clear();
-  const baseA = { density: 'regular', font: 'mono', brandIcon: 'windows' };
-  saveAppearanceOverrides({ density: 'compact', brandIcon: 'cat' }, baseA);
-  assert.deepEqual(loadAppearanceOverrides(baseA), { density: 'compact', brandIcon: 'cat' });
+test('Phase 3 & v3.8: custom local brand icons, font stacks, and audio device normalization', () => {
+  // Local SVG/PNG brand icon validation & XSS/traversal rejection.
+  assert.equal(parseLocalBrandAsset('./user-brand.svg'), './user-brand.svg');
+  assert.equal(parseLocalBrandAsset('user-logo.png'), './user-logo.png');
+  assert.equal(parseLocalBrandAsset('../user-brand.svg'), null);
+  assert.equal(parseLocalBrandAsset('https://evil.test/user-a.svg'), null);
+  assert.equal(parseLocalBrandAsset('other.svg'), null);
+  assert.equal(renderBrandIcon('./user-brand.svg'), '<img class="brand-img" src="./user-brand.svg" alt="" />');
 
-  // Editing user-config.json clears stale localStorage overrides automatically.
-  const baseB = { density: 'regular', font: 'sans', brandIcon: 'windows' };
-  assert.deepEqual(loadAppearanceOverrides(baseB), {});
+  // Custom system font stack sanitization & quoting.
+  assert.equal(sanitizeFontFamily('Maple Mono; color:red{}'), 'Maple Mono color:red');
+  assert.equal(
+    buildFontStack('Inter, MiSans, sans-serif', "'Segoe UI', sans-serif"),
+    "'Inter', 'MiSans', sans-serif, 'Segoe UI', sans-serif",
+  );
+  assert.equal(buildFontStack('', "'Segoe UI', sans-serif"), '');
 
-  saveAppearanceOverrides({ font: 'sans' }, baseB);
-  assert.deepEqual(loadAppearanceOverrides(baseB), { font: 'sans' });
-  resetAppearanceOverrides();
-  assert.deepEqual(loadAppearanceOverrides(baseB), {});
+  const cfg = sanitizeConfig({ fontFamily: 'MiSans', monoFontFamily: 'Maple Mono' });
+  assert.equal(cfg.fontFamily, 'MiSans');
+  assert.equal(cfg.monoFontFamily, 'Maple Mono');
 
-  const snippet = JSON.parse(buildAppearanceConfigSnippet({ density: 'compact', font: 'sans', brandIcon: 'cat' }));
-  assert.deepEqual(snippet, { density: 'compact', font: 'sans', brandIcon: 'cat' });
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const gitignore = fs.readFileSync(path.join(rootDir, '.gitignore'), 'utf8');
+  assert.match(gitignore, /^user-\*\.svg$/m);
+  assert.match(gitignore, /^user-\*\.png$/m);
+  const publishYml = fs.readFileSync(path.join(rootDir, '.github', 'workflows', 'publish.yml'), 'utf8');
+  assert.match(publishYml, /user-\*\.svg/);
+  assert.match(publishYml, /user-\*\.png/);
+  const zpack = JSON.parse(fs.readFileSync(path.join(rootDir, 'zpack.json'), 'utf8'));
+  const mainBar = zpack.widgets.find(w => w.name === 'main-bar');
+  assert.ok((mainBar.includeFiles || []).includes('user-*.svg'));
+  assert.ok((mainBar.includeFiles || []).includes('user-*.png'));
 
   // Audio device deduplication & bounds.
   const collected = collectAudioDevices({
@@ -555,5 +568,5 @@ test('Phase 3: appearance overrides yield to user-config edits and audio devices
   assert.deepEqual(computeAudioPopoverSize(0, 0), { width: 304, height: 120 });
   const sized = computeAudioPopoverSize(2, 1);
   assert.equal(sized.width, 304);
-  assert.ok(sized.height >= 240 && sized.height <= 380);
+  assert.ok(sized.height >= 240 && sized.height <= 368);
 });

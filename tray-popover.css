@@ -465,22 +465,11 @@ body:not([data-theme='midnight']):not([data-theme='twilight']):not([data-theme='
   transform: scale(0.92);
 }
 
-.app-panel-wrap {
-  width: 252px;
+.theme-panel-wrap {
+  width: 232px;
   padding: 4px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-
-.app-panel-wrap .panel-header {
-  margin-bottom: 0;
-}
-
-.app-section {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
 }
 
 .app-section-label {
@@ -547,106 +536,6 @@ body:not([data-theme='midnight']):not([data-theme='twilight']):not([data-theme='
   font-size: 9.2px;
   font-weight: 700;
   letter-spacing: 0.03em;
-}
-
-.brand-row {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 2px;
-  padding: 2px;
-  border-radius: 10px;
-  background: var(--chip);
-}
-
-.brand-opt {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 26px;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-muted);
-  transition: background 0.12s ease, color 0.12s ease, transform 0.1s ease;
-}
-
-.brand-opt:hover {
-  color: var(--text);
-}
-
-.brand-opt:active {
-  transform: scale(0.92);
-}
-
-.brand-opt.active {
-  background: var(--surface-solid);
-  color: var(--text);
-  box-shadow: var(--shadow-chip);
-}
-
-.app-toggles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.app-toggle-col {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.seg-ctrl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 9px;
-  background: var(--chip);
-}
-
-.seg-opt {
-  height: 24px;
-  border-radius: 7px;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--text-muted);
-  transition: background 0.12s ease, color 0.12s ease;
-}
-
-.seg-opt:hover {
-  color: var(--text);
-}
-
-.seg-opt.active {
-  background: var(--surface-solid);
-  color: var(--text);
-  font-weight: 700;
-  box-shadow: var(--shadow-chip);
-}
-
-.copy-cfg-btn {
-  height: 28px;
-  border-radius: 9px;
-  background: var(--chip);
-  color: var(--text-soft);
-  font-size: 11px;
-  font-weight: 600;
-  transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
-}
-
-.copy-cfg-btn:hover {
-  background: var(--chip-hover);
-  color: var(--text);
-}
-
-.copy-cfg-btn:active {
-  transform: scale(0.98);
-}
-
-.copy-cfg-btn.copied {
-  background: var(--chip-hover);
-  color: var(--text);
-  font-weight: 700;
 }
 
 .audio-wrap {
