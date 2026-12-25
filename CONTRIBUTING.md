@@ -66,4 +66,4 @@ Start-Sleep -Seconds 2
 glazewm command shell-exec zebar
 ```
 
-注意：**不要直接强杀 `glazewm.exe`**（GlazeWM 用 DWM cloak 隐藏非当前工作区的窗口，强杀会导致这些窗口卡在隐藏状态，改了 `config.yaml` 用 `glazewm command wm-reload-config` 热重载就行）。
+注意：**不要直接强杀 `glazewm.exe`**（GlazeWM 用 DWM cloak 隐藏非当前工作区的窗口，强杀可能导致这些窗口卡在隐藏状态，改了 `config.yaml` 用 `glazewm command wm-reload-config` 热重载就行）。
