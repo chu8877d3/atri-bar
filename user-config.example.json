@@ -1,0 +1,11 @@
+{
+  "locale": "auto",
+  "density": "regular",
+  "font": "mono",
+  "trayMode": "popover",
+  "trayShowCount": false,
+  "trayHideSystemIcons": false,
+  "memoryDisplay": "pct",
+  "gpuBatteryPollSec": 15,
+  "apps": {}
+}

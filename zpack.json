@@ -1,0 +1,126 @@
+{
+  "$schema": "https://github.com/glzr-io/zebar/raw/v3.3.1/resources/zpack-schema.json",
+  "name": "atri-bar",
+  "version": "3.1.0",
+  "description": "Apple-inspired borderless tonal top bar for Zebar v3 & GlazeWM. 100% offline SDK, inline SVG icons, 4 switchable themes, SSOT app registry with native exe fallback, instant Win11-style or inline system tray, dual regular/compact presets, and adaptive GPU/MEM telemetry.",
+  "tags": ["topbar", "glazewm", "windows", "minimal", "themes"],
+  "previewImages": [
+    "./resources/preview.png",
+    "./resources/showcase-themes.png",
+    "./resources/showcase-tray.png"
+  ],
+  "repositoryUrl": "https://github.com/chu8877d3/atri-bar",
+  "widgets": [
+    {
+      "name": "main-bar",
+      "htmlPath": "./index.html",
+      "zOrder": "normal",
+      "shownInTaskbar": false,
+      "focused": false,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css",
+        "*.js",
+        "*.json",
+        "*.ps1",
+        "vendor/*.mjs",
+        "vendor/*.js",
+        "resources/*.png"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          {
+            "program": "nvidia-smi",
+            "argsRegex": "^--query-gpu=[a-z.,]+ --format=csv,noheader,nounits( -l \\d+)?$"
+          },
+          {
+            "program": "powershell",
+            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File [A-Za-z]:\\\\Users\\\\[^\\\\/\"';|&`$]+\\\\(\\.glzr\\\\zebar|AppData\\\\Roaming\\\\zebar\\\\downloads)\\\\[A-Za-z0-9_@-]+(\\.[A-Za-z0-9_@-]+)*\\\\probe-apps\\.ps1 [A-Za-z0-9._,-]{1,256}$"
+          }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "top_left",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "width": "100%",
+          "height": "54px",
+          "monitorSelection": {
+            "type": "all"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        },
+        {
+          "name": "compact",
+          "anchor": "top_left",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "width": "100%",
+          "height": "46px",
+          "monitorSelection": {
+            "type": "all"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
+      "name": "tray-popover",
+      "htmlPath": "./tray-popover.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css",
+        "*.js",
+        "*.json",
+        "vendor/*.mjs",
+        "vendor/*.js"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": []
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "top_right",
+          "offsetX": "-8px",
+          "offsetY": "44px",
+          "width": "252px",
+          "height": "206px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    }
+  ]
+}

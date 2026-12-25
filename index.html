@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Minimal Tonal Bar</title>
+    <link rel="stylesheet" href="./theme-tokens.css" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-theme="cloud" data-density="regular" data-font="mono">
+    <div id="root">
+      <div class="app">
+        <div class="island left" id="island-left">
+          <button
+            class="win-btn"
+            id="btn-theme"
+            type="button"
+            title="Switch theme (CLOUD / SAKURA / MATCHA / MIDNIGHT)"
+            aria-label="Switch theme"
+          ></button>
+          <span class="theme-toast" id="theme-toast" aria-hidden="true"></span>
+          <div class="workspaces" id="workspaces"></div>
+          <div class="wm-controls" id="wm-controls"></div>
+          <span class="sep hidden" id="divider-window" aria-hidden="true"></span>
+          <div class="window-list hidden" id="window-list"></div>
+        </div>
+
+        <div class="island center" id="island-center">
+          <div class="media-capsule hidden" id="media-capsule"></div>
+          <span class="sep hidden" id="divider-media" aria-hidden="true"></span>
+          <button
+            class="clock-btn"
+            id="btn-clock"
+            type="button"
+            title="Click to toggle seconds"
+          >
+            <span class="clock-date" id="clock-date"></span>
+            <span class="clock-time" id="clock-time"></span>
+          </button>
+        </div>
+
+        <div class="island right" id="island-right">
+          <div class="systray hidden" id="mod-systray">
+            <div class="tray-pinned" id="tray-pinned"></div>
+            <div class="tray-inline" id="tray-inline"></div>
+            <button
+              class="tray-toggle"
+              id="btn-tray-toggle"
+              type="button"
+              aria-label="Toggle system tray"
+            ></button>
+          </div>
+          <div class="module hidden" id="mod-audio"></div>
+          <div class="module hidden" id="mod-network"></div>
+          <div class="module hidden" id="mod-memory"></div>
+          <div class="module hidden" id="mod-cpu"></div>
+          <div class="module hidden" id="mod-gpu"></div>
+          <div class="module hidden" id="mod-battery"></div>
+          <div class="module hidden" id="mod-weather"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

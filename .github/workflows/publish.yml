@@ -1,0 +1,50 @@
+name: Publish to Zebar Marketplace
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional semver override (e.g. 3.1.0)'
+        required: false
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Zebar CLI
+        shell: pwsh
+        run: |
+          $url = "https://github.com/glzr-io/zebar/releases/download/v3.3.1/zebar-v3.3.1-installer.exe"
+          Write-Host "Installing Zebar v3.3.1 via winget..."
+          winget install --id glzr-io.zebar --exact --silent --accept-package-agreements --accept-source-agreements
+          $zebar = @(
+            "$env:ProgramFiles\glzr.io\Zebar\zebar.exe",
+            "$env:LOCALAPPDATA\Programs\Zebar\zebar.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $zebar) { throw "zebar.exe not found after install" }
+          "ZEBAR_EXE=$zebar" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Publish pack to Zebar Marketplace
+        shell: pwsh
+        env:
+          ZEBAR_PUBLISH_TOKEN: ${{ secrets.ZEBAR_PUBLISH_TOKEN }}
+        run: |
+          if (-not $env:ZEBAR_PUBLISH_TOKEN) {
+            throw "ZEBAR_PUBLISH_TOKEN secret is not configured in GitHub repository settings."
+          }
+          $args = @(
+            "publish",
+            "--pack-config", "./zpack.json",
+            "--commit-sha", "${{ github.sha }}",
+            "--release-url", "${{ github.event.release.html_url || format('https://github.com/{0}/releases', github.repository) }}"
+          )
+          $ver = "${{ inputs.version }}"
+          if ($ver) {
+            $args += @("--version-override", $ver)
+          }
+          & "$env:ZEBAR_EXE" @args

@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+desktop.ini
+*.bak
+*.log
+.vscode/
+.idea/
+user-config.json
+user-apps.json
+
