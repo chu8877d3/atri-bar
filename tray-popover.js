@@ -543,14 +543,6 @@ async function init() {
 
   calendarPanel = createCalendarPanel(document.getElementById('panel-calendar'), {
     getLocale: () => locale,
-    onOpenAppearance: () => {
-      if (lastAnchorPayload) {
-        showPopoverAt({ ...lastAnchorPayload, panel: 'appearance', ...APPEARANCE_POPOVER_SIZE });
-      } else {
-        applyPanelVisibility('appearance');
-        appearancePanel?.onShow();
-      }
-    },
   });
   appearancePanel = createAppearancePanel(document.getElementById('panel-appearance'), {
     getLocale: () => locale,

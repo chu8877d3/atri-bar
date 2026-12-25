@@ -14,7 +14,7 @@ import {
   shiftMonth,
   startTimer,
 } from './calendar-core.js';
-import { ICONS, escapeHtml } from './ui-icons.js';
+import { escapeHtml } from './ui-icons.js';
 
 const ICON_CHEVRON_L =
   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>';
@@ -108,7 +108,6 @@ export function createCalendarPanel(containerEl, deps) {
     const todayLabel = isZh ? '今天' : 'Today';
     const focusLabel = isZh ? '专注计时' : 'Focus';
     const resetTitle = isZh ? '重置计时' : 'Reset timer';
-    const appTitle = isZh ? '外观快切' : 'Appearance';
 
     containerEl.innerHTML = `
       <div class="cal-wrap">
@@ -118,7 +117,6 @@ export function createCalendarPanel(containerEl, deps) {
             <button type="button" class="cal-nav-btn" data-cal="prev" title="${escapeHtml(prevTitle)}" aria-label="${escapeHtml(prevTitle)}">${ICON_CHEVRON_L}</button>
             <button type="button" class="cal-today-btn ${isCurrentMonth ? 'is-current' : ''}" data-cal="today">${escapeHtml(todayLabel)}</button>
             <button type="button" class="cal-nav-btn" data-cal="next" title="${escapeHtml(nextTitle)}" aria-label="${escapeHtml(nextTitle)}">${ICON_CHEVRON_R}</button>
-            <button type="button" class="cal-nav-btn cal-app-btn" data-cal="appearance" title="${escapeHtml(appTitle)}" aria-label="${escapeHtml(appTitle)}">${ICONS.palette}</button>
           </div>
         </div>
         <div class="cal-weekdays" aria-hidden="true">
@@ -178,9 +176,6 @@ export function createCalendarPanel(containerEl, deps) {
           const now = new Date();
           viewYear = now.getFullYear();
           viewMonth = now.getMonth();
-        } else if (act === 'appearance') {
-          deps.onOpenAppearance?.();
-          return;
         }
         render();
         return;

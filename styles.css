@@ -175,9 +175,7 @@ body[data-density='compact'] .win-btn .svg-icon {
 }
 
 .win-btn.popover-open {
-  background: var(--accent);
-  color: var(--accent-ink);
-  box-shadow: var(--accent-shadow);
+  background: rgba(var(--accent-rgb), 0.24);
 }
 
 .win-btn:active {
@@ -774,7 +772,7 @@ body[data-density='compact'] .clock-btn {
 }
 
 .clock-btn.popover-open {
-  background: var(--accent-soft);
+  background: var(--chip-hover);
 }
 
 .clock-timer {
@@ -783,8 +781,8 @@ body[data-density='compact'] .clock-btn {
   height: 18px;
   padding: 0 6px;
   border-radius: 99px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--chip);
+  color: var(--text);
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 700;
@@ -800,8 +798,7 @@ body[data-density='compact'] .clock-timer {
 }
 
 .clock-timer.paused {
-  background: var(--amber-soft);
-  color: var(--amber);
+  color: var(--text-muted);
 }
 
 .clock-date {
@@ -873,7 +870,7 @@ body[data-density='compact'] .module .svg-icon {
 }
 
 .module.popover-open {
-  background: var(--accent-soft);
+  background: var(--chip-hover);
 }
 
 .mic-muted-dot {

@@ -95,7 +95,7 @@ export function createAppearancePanel(containerEl, deps) {
     const densityLabel = isZh ? '密度' : 'Density';
     const fontLabel = isZh ? '字体' : 'Font';
     const copyLabel = copiedState
-      ? isZh ? '已复制 user-config 片段' : 'Copied JSON snippet'
+      ? isZh ? '✓ 已复制配置片段' : '✓ Copied JSON snippet'
       : isZh ? '复制 user-config 片段' : 'Copy JSON snippet';
 
     containerEl.innerHTML = `
