@@ -1,9 +1,25 @@
 export const THEMES = [
-  { id: 'cloud', label: 'CLOUD' },
-  { id: 'sakura', label: 'SAKURA' },
-  { id: 'matcha', label: 'MATCHA' },
-  { id: 'midnight', label: 'MIDNIGHT' },
+  { id: 'cloud', label: 'CLOUD', mode: 'light' },
+  { id: 'sakura', label: 'SAKURA', mode: 'light' },
+  { id: 'matcha', label: 'MATCHA', mode: 'light' },
+  { id: 'midnight', label: 'MIDNIGHT', mode: 'dark' },
+  { id: 'twilight', label: 'TWILIGHT', mode: 'dark' },
+  { id: 'obsidian', label: 'OBSIDIAN', mode: 'dark' },
 ];
+
+const THEME_ID_SET = new Set(THEMES.map(t => t.id));
+
+export function isDarkTheme(themeId) {
+  return THEMES.find(t => t.id === themeId)?.mode === 'dark';
+}
+
+export function getThemeCycle(themeCycle) {
+  if (Array.isArray(themeCycle)) {
+    const valid = Array.from(new Set(themeCycle.map(id => String(id).toLowerCase()).filter(id => THEME_ID_SET.has(id))));
+    if (valid.length > 0) return valid;
+  }
+  return THEMES.map(t => t.id);
+}
 
 export const MAX_PINNED_TRAY = 4;
 
@@ -20,10 +36,33 @@ const LATCH_GC_TTL_MS = 30_000;
 
 const REDUNDANT_SYS_RE = /^(扬声器|耳机|speakers|headphones|volume|音量|静音|muted|电池|电源|battery|power|网络|network|internet access|wi-fi|wlan|以太网|ethernet|安全删除硬件|safely remove hardware|输入指示|input indicator|touch keyboard|触摸键盘)/i;
 
+export const DEFAULT_MODULES = {
+  workspaces: true,
+  windowList: true,
+  media: true,
+  clock: true,
+  systray: true,
+  audio: true,
+  network: true,
+  memory: true,
+  cpu: true,
+  gpu: true,
+  battery: true,
+  weather: true,
+  keyboard: false,
+};
+
 export const DEFAULT_CONFIG = {
   locale: 'auto',
   density: 'regular',
   font: 'mono',
+  brandIcon: 'windows',
+  themeCycle: [],
+  autoTheme: {
+    enabled: false,
+    light: 'cloud',
+    dark: 'midnight',
+  },
   trayMode: 'popover',
   trayShowCount: false,
   trayHideSystemIcons: false,
@@ -35,13 +74,17 @@ export const DEFAULT_CONFIG = {
     latitude: null,
     longitude: null,
   },
+  modules: { ...DEFAULT_MODULES },
   apps: {},
 };
 
 function cloneDefaultConfig() {
   return {
     ...DEFAULT_CONFIG,
+    themeCycle: [],
+    autoTheme: { ...DEFAULT_CONFIG.autoTheme },
     weather: { ...DEFAULT_CONFIG.weather },
+    modules: { ...DEFAULT_MODULES },
     apps: {},
   };
 }
@@ -99,13 +142,40 @@ export function buildWeatherProviderConfig(weatherCfg, refreshInterval = 1800000
   return cfg;
 }
 
+function sanitizeAutoThemeConfig(raw) {
+  const a = raw && typeof raw === 'object' ? raw : {};
+  const light = typeof a.light === 'string' && THEME_ID_SET.has(a.light.toLowerCase()) ? a.light.toLowerCase() : 'cloud';
+  const dark = typeof a.dark === 'string' && THEME_ID_SET.has(a.dark.toLowerCase()) ? a.dark.toLowerCase() : 'midnight';
+  return {
+    enabled: Boolean(a.enabled),
+    light,
+    dark,
+  };
+}
+
+function sanitizeModulesConfig(raw) {
+  const m = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  for (const [key, defVal] of Object.entries(DEFAULT_MODULES)) {
+    out[key] = typeof m[key] === 'boolean' ? m[key] : defVal;
+  }
+  return out;
+}
+
 export function sanitizeConfig(raw) {
   const cfg = raw && typeof raw === 'object' ? raw : {};
   const loc = cfg.locale === 'zh' || cfg.locale === 'en' ? cfg.locale : 'auto';
+  const brandIcon = typeof cfg.brandIcon === 'string' && cfg.brandIcon.trim() ? cfg.brandIcon.trim() : 'windows';
+  const themeCycle = Array.isArray(cfg.themeCycle)
+    ? Array.from(new Set(cfg.themeCycle.map(id => String(id).toLowerCase()).filter(id => THEME_ID_SET.has(id))))
+    : [];
   return {
     locale: loc,
     density: cfg.density === 'compact' ? 'compact' : 'regular',
     font: cfg.font === 'sans' ? 'sans' : 'mono',
+    brandIcon,
+    themeCycle,
+    autoTheme: sanitizeAutoThemeConfig(cfg.autoTheme),
     trayMode: cfg.trayMode === 'inline' ? 'inline' : 'popover',
     trayShowCount: Boolean(cfg.trayShowCount),
     trayHideSystemIcons: Boolean(cfg.trayHideSystemIcons),
@@ -116,6 +186,7 @@ export function sanitizeConfig(raw) {
         ? Math.min(120, Math.round(cfg.gpuBatteryPollSec))
         : 15,
     weather: sanitizeWeatherConfig(cfg.weather),
+    modules: sanitizeModulesConfig(cfg.modules),
     apps: cfg.apps && typeof cfg.apps === 'object' ? cfg.apps : {},
   };
 }
@@ -143,6 +214,9 @@ export async function loadUserConfig() {
             locale: cachedUserConfig.locale,
             density: cachedUserConfig.density,
             font: cachedUserConfig.font,
+            brandIcon: cachedUserConfig.brandIcon,
+            themeCycle: cachedUserConfig.themeCycle,
+            autoTheme: cachedUserConfig.autoTheme,
             trayMode: cachedUserConfig.trayMode,
             trayShowCount: cachedUserConfig.trayShowCount,
             trayHideSystemIcons: cachedUserConfig.trayHideSystemIcons,
@@ -150,6 +224,7 @@ export async function loadUserConfig() {
             showAdjacentWorkspaces: cachedUserConfig.showAdjacentWorkspaces,
             gpuBatteryPollSec: cachedUserConfig.gpuBatteryPollSec,
             weather: cachedUserConfig.weather,
+            modules: cachedUserConfig.modules,
           }),
         );
       } catch {

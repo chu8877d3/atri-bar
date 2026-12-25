@@ -2,6 +2,13 @@
   "locale": "auto",
   "density": "regular",
   "font": "mono",
+  "brandIcon": "windows",
+  "themeCycle": [],
+  "autoTheme": {
+    "enabled": false,
+    "light": "cloud",
+    "dark": "midnight"
+  },
   "trayMode": "popover",
   "trayShowCount": false,
   "trayHideSystemIcons": false,
@@ -12,6 +19,21 @@
     "enabled": true,
     "latitude": null,
     "longitude": null
+  },
+  "modules": {
+    "workspaces": true,
+    "windowList": true,
+    "media": true,
+    "clock": true,
+    "systray": true,
+    "audio": true,
+    "network": true,
+    "memory": true,
+    "cpu": true,
+    "gpu": true,
+    "battery": true,
+    "weather": true,
+    "keyboard": false
   },
   "apps": {}
 }

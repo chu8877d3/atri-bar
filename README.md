@@ -8,7 +8,7 @@ A floating top bar for Windows 11, built with **Zebar v3**. Works standalone, or
 
 ## Features
 
-- **4 themes & 2 layouts**: `CLOUD`, `SAKURA`, `MATCHA`, and `MIDNIGHT`, with independent layout density (`regular` / `compact`) and numeral font (`mono` / `sans`) options.
+- **6 themes & 2 layouts**: 3 light (`CLOUD`, `SAKURA`, `MATCHA`) and 3 dark (`MIDNIGHT`, `TWILIGHT`, `OBSIDIAN`) themes, optional custom `themeCycle`, `autoTheme` following Windows light/dark mode, customizable left `brandIcon`, and independent layout density (`regular` / `compact`) and numeral font (`mono` / `sans`) options.
 - **Dual-mode system tray**: Switch between a floating icon grid and an in-bar horizontal drawer by right-clicking the tray button (`⌄`). Middle-click any tray icon to pin up to 4 icons to the bar.
 - **System monitors**: CPU, memory (click `MEM` to toggle `%` and used `GB`), NVIDIA GPU via `nvidia-smi` (auto-hides if unavailable; right-click to pause), battery, network, and weather.
 - **Media controls**: Reads Windows SMTC sessions with playback controls, left-click to focus the source window (when using GlazeWM and a matching window is found), and right-click to cycle between active media sources. Make sure SMTC is enabled in your media player.
@@ -58,6 +58,13 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
   "locale": "auto",
   "density": "regular",
   "font": "mono",
+  "brandIcon": "windows",
+  "themeCycle": [],
+  "autoTheme": {
+    "enabled": false,
+    "light": "cloud",
+    "dark": "midnight"
+  },
   "trayMode": "popover",
   "trayShowCount": false,
   "trayHideSystemIcons": false,
@@ -68,6 +75,9 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
     "enabled": true,
     "latitude": null,
     "longitude": null
+  },
+  "modules": {
+    "keyboard": false
   },
   "apps": {
     "my-app": {
@@ -83,6 +93,9 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
 | `locale` | `"auto"` \| `"en"` \| `"zh"` | `"auto"` | Language for weekdays, built-in app names, and tooltips |
 | `density` | `"regular"` \| `"compact"` | `"regular"` | `regular` (34px island) or `compact` (28px island), independent of `font` |
 | `font` | `"mono"` \| `"sans"` | `"mono"` | Monospace or system sans-serif numerals (both use `tabular-nums`) |
+| `brandIcon` | string | `"windows"` | Left button icon: `windows`, `sparkle`, `cat`, `cherry`, `terminal`, `prism`, or 1–2 custom characters |
+| `themeCycle` | string[] | `[]` | Subset of themes to cycle through (empty cycles all 6 themes) |
+| `autoTheme` | object | `{ enabled: false, light: "cloud", dark: "midnight" }` | Follow Windows light/dark mode; `light`/`dark` also set right-click toggle targets |
 | `trayMode` | `"popover"` \| `"inline"` | `"popover"` | Floating icon grid or in-bar drawer (also toggleable via right-click) |
 | `trayShowCount` | `true` \| `false` | `false` | Show overflow icon count next to the tray button |
 | `trayHideSystemIcons` | `true` \| `false` | `false` | Hide duplicate Windows volume, battery, and network tray icons |
@@ -90,6 +103,7 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
 | `showAdjacentWorkspaces` | `true` \| `false` | `true` | Show immediate empty neighbor workspaces (`N - 1`, `N + 1`) for mouse-only navigation |
 | `gpuBatteryPollSec` | `3`–`120` | `15` | `nvidia-smi` polling interval in seconds while on battery |
 | `weather` | object | `{ enabled: true, latitude: null, longitude: null }` | Pass optional fixed coordinates directly to Zebar's weather provider (leave `null` for IP geolocation, or set `enabled: false` to disable) |
+| `modules` | object | all `true` except `keyboard: false` | Toggle individual modules (`workspaces`, `windowList`, `media`, `clock`, `systray`, `audio`, `network`, `memory`, `cpu`, `gpu`, `battery`, `weather`, `keyboard`) |
 | `apps` | object | `{}` | Per-process display name and `icon` override |
 
 Available `icon` keys: `ai`, `code`, `terminal`, `browser`, `chat`, `folder`, `media`, `game`, `doc`, `shield`, `creative`, `settings`, `default`.
@@ -107,7 +121,7 @@ Without GlazeWM, select the `standalone` or `standalone-compact` preset in Zebar
 
 ## Controls
 
-- **Windows icon (left)**: Click to cycle themes (`CLOUD` / `SAKURA` / `MATCHA` / `MIDNIGHT`).
+- **Left brand icon**: Left-click to cycle themes; scroll wheel for previous/next; right-click to toggle between your `light` and `dark` themes.
 - **Workspaces**: Click to focus; scroll wheel to switch active workspaces.
 - **Window list**: Left-click to focus or minimize; middle-click to close; right-click to toggle centered floating.
 - **Media & clock**: Click clock to toggle seconds; click media title to focus its source window; right-click the media capsule to switch between active SMTC sources.

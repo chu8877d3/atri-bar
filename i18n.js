@@ -72,8 +72,8 @@ export function createStrings(locale) {
     locale: isZh ? 'zh' : 'en',
     htmlLang: isZh ? 'zh-CN' : 'en',
     themeButtonTitle: isZh
-      ? '切换主题（CLOUD / SAKURA / MATCHA / MIDNIGHT）'
-      : 'Switch theme (CLOUD / SAKURA / MATCHA / MIDNIGHT)',
+      ? '左键切换主题 · 滚轮前后翻切 · 右键昼夜互切'
+      : 'Click to cycle themes · Scroll prev/next · Right-click light/dark',
     themeButtonAria: isZh ? '切换主题' : 'Switch theme',
     clockTitle: isZh ? '点击切换秒数显示' : 'Click to toggle seconds',
     wsEmpty: name => (isZh ? `工作区 ${name}（空）` : `Workspace ${name} (Empty)`),
@@ -141,6 +141,7 @@ export function createStrings(locale) {
       const label = (isZh ? WEATHER_LABELS.zh[status] : WEATHER_LABELS.en[status]) ?? (status || (isZh ? '未知' : 'unknown'));
       return isZh ? `天气：${label} (${temp}°C)` : `Weather: ${label} (${temp}°C)`;
     },
+    keyboardTip: layout => (isZh ? `键盘布局：${layout}` : `Keyboard layout: ${layout}`),
     trayUnpinHint: isZh ? '中键取消置顶' : 'Middle-click to unpin',
     trayToggleTip: mode =>
       isZh

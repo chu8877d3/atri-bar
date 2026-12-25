@@ -24,11 +24,24 @@ export function createMediaPanel(deps) {
   let prevPlayingMediaKeys = new Set();
 
   function render(output) {
-    const media = output?.media;
-    const sessions = getValidMediaSessions(media);
+    const modules = deps.getUserConfig().modules ?? {};
     const capsule = document.getElementById('media-capsule');
     const divider = document.getElementById('divider-media');
     const strings = deps.getStrings();
+
+    if (modules.media === false) {
+      selectedMediaKey = null;
+      prevPlayingMediaKeys.clear();
+      capsule.dataset.sig = '';
+      delete capsule.dataset.sessionId;
+      delete capsule.dataset.playerWinId;
+      capsule.classList.add('hidden');
+      divider.classList.add('hidden');
+      return;
+    }
+
+    const media = output?.media;
+    const sessions = getValidMediaSessions(media);
 
     if (sessions.length === 0) {
       selectedMediaKey = null;
@@ -106,7 +119,7 @@ export function createMediaPanel(deps) {
       `;
     }
     capsule.classList.remove('hidden');
-    divider.classList.remove('hidden');
+    divider.classList.toggle('hidden', modules.clock === false);
   }
 
   function bindEvents() {

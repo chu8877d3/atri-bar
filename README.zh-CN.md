@@ -8,7 +8,7 @@
 
 ## 功能
 
-- **4 套主题与 2 种布局尺寸**：内置 `CLOUD`、`SAKURA`、`MATCHA`、`MIDNIGHT` 配色；布局密度（`regular` / `compact`）与数字字体（`mono` / `sans`）可独立配置。
+- **6 套主题与 2 种布局尺寸**：内置 3 套浅色（`CLOUD`、`SAKURA`、`MATCHA`）与 3 套深色（`MIDNIGHT`、`TWILIGHT`、`OBSIDIAN`）配色，支持自定义轮换列表、跟随系统深浅色切换及自定义左侧标识；布局密度（`regular` / `compact`）与数字字体（`mono` / `sans`）可独立配置。
 - **两种系统托盘样式**：支持悬浮面板和顶栏内展开，右键点击托盘按钮（`⌄`）可切换样式；中键点击图标可固定在顶栏，最多 4 个。
 - **系统状态监控**：显示 CPU、内存（点击 `MEM` 切换百分比与已用 `GB`）、NVIDIA 显卡（通过 `nvidia-smi` 读取，无独显时自动隐藏，右键可暂停轮询）、电池、网络及天气。
 - **媒体控制**：基于 Windows SMTC 提供播放控制，左键点击歌曲名称可聚焦来源窗口（需配合 GlazeWM 且匹配到对应窗口），右键点击媒体区域可在多个播放源之间切换（若播放器未显示，请确认已在播放器设置中开启 SMTC）。
@@ -58,6 +58,13 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
   "locale": "auto",
   "density": "regular",
   "font": "mono",
+  "brandIcon": "windows",
+  "themeCycle": [],
+  "autoTheme": {
+    "enabled": false,
+    "light": "cloud",
+    "dark": "midnight"
+  },
   "trayMode": "popover",
   "trayShowCount": false,
   "trayHideSystemIcons": false,
@@ -69,6 +76,9 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
     "latitude": null,
     "longitude": null
   },
+  "modules": {
+    "keyboard": false
+  },
   "apps": {}
 }
 ```
@@ -76,6 +86,9 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 - `locale`：`"auto"`（跟随系统语言）、`"zh"` 或 `"en"`，用于控制星期、内置应用名及提示文案。
 - `density`：`"regular"`（标准尺寸，34px 岛高）或 `"compact"`（紧凑尺寸，28px 岛高），与 `font` 相互独立。
 - `font`：`"mono"`（等宽数字）或 `"sans"`（无衬线黑体，保留等宽数字对齐）。
+- `brandIcon`：左侧按钮图标，可选 `windows`、`sparkle`、`cat`、`cherry`、`terminal`、`prism`，或填写 1～2 个自定义字符。
+- `themeCycle`：左键/滚轮轮换的主题列表（留空则轮换全部 6 套）。
+- `autoTheme`：`enabled: true` 时跟随 Windows 深浅色自动切换 `light` / `dark` 主题；这两个主题同时也作为右键昼夜互切的目标。
 - `trayMode`：`"popover"`（悬浮面板）或 `"inline"`（顶栏内展开），右键托盘按钮也可切换。
 - `trayShowCount`：是否在托盘按钮旁显示隐藏图标数量（默认 `false`）。
 - `trayHideSystemIcons`：是否隐藏系统自带的音量、电池、网络重复图标（默认 `false`）。
@@ -83,6 +96,7 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 - `showAdjacentWorkspaces`：是否在当前数字工作区左右显示紧邻的空工作区（默认 `true`）。
 - `gpuBatteryPollSec`：离电状态下 `nvidia-smi` 的轮询间隔秒数（默认 `15`）。
 - `weather`：透传给 Zebar 天气模块的设置（`enabled` 控制开关；`latitude`/`longitude` 留 `null` 走默认 IP 定位，填写数字坐标可避免代理导致位置漂移）。
+- `modules`：按模块控制显隐（`workspaces` / `windowList` / `media` / `clock` / `systray` / `audio` / `network` / `memory` / `cpu` / `gpu` / `battery` / `weather` 默认开启，`keyboard` 键盘布局默认关闭）。
 - `apps`：按进程名（不含 `.exe`）自定义显示名称和图标（可选：`ai`/`code`/`terminal`/`browser`/`chat`/`folder`/`media`/`game`/`doc`/`shield`/`creative`/`settings`/`default`）。
 
 ### GlazeWM 顶部间距
@@ -98,7 +112,7 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 
 ## 交互说明
 
-- **左侧 Windows 图标**：点击切换 4 套主题。
+- **左侧标识图标**：左键顺切主题；悬停滚轮前后翻切；右键在 `light` 与 `dark` 首选主题间昼夜互切。
 - **工作区**：点击切换；悬停滚轮翻页。
 - **窗口列表**：左键聚焦或最小化；中键关闭；右键切换居中浮动。
 - **媒体与时钟**：点击时钟开关秒数；左键点击歌名聚焦来源窗口；右键点击媒体区域切换多个 SMTC 播放源。
