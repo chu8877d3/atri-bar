@@ -46,8 +46,8 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 ### Enable in Zebar
 
 Open Zebar settings -> **My widgets** -> enable `atri-bar` (`main-bar`):
-- `default` (`54px`) for `regular` density
-- `compact` (`46px`) for `compact` density
+- With GlazeWM: `default` (`54px`) for `regular` density, or `compact` (`46px`) for `compact` density
+- Standalone (without GlazeWM): `standalone` (`54px`) or `standalone-compact` (`46px`) — docks to top edge automatically
 
 ## Configuration (`user-config.json`)
 
@@ -95,7 +95,7 @@ Available `icon` keys: `ai`, `code`, `terminal`, `browser`, `chat`, `folder`, `m
 | `regular` | `default` | `54px` | `34px` | `7 + 34 + G` (e.g. `54px`–`60px`) |
 | `compact` | `compact` | `46px` | `28px` | `7 + 28 + G` (e.g. `50px` when `G = 15px`) |
 
-Without GlazeWM, set `dockToEdge.enabled: true` and `edge: "top"` in `zpack.json`.
+Without GlazeWM, select the `standalone` or `standalone-compact` preset in Zebar instead of editing `zpack.json`.
 
 ## Controls
 

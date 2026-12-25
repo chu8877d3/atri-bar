@@ -23,7 +23,7 @@
         "*.html",
         "*.css",
         "*.js",
-        "*.json",
+        "user-config.example.json",
         "*.ps1",
         "vendor/*.mjs",
         "vendor/*.js",
@@ -41,7 +41,7 @@
           },
           {
             "program": "powershell",
-            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File [A-Za-z]:\\\\Users\\\\[^\\\\/\"';|&`$]+\\\\(\\.glzr\\\\zebar|AppData\\\\Roaming\\\\zebar\\\\downloads)\\\\[A-Za-z0-9_@-]+(\\.[A-Za-z0-9_@-]+)*\\\\probe-apps\\.ps1 [A-Za-z0-9._,-]{1,256}$"
+            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File [A-Za-z]:\\\\Users\\\\[^.\\\\/\"';|&`$][^\\\\/\"';|&`$]*\\\\(\\.glzr\\\\zebar|AppData\\\\Roaming\\\\zebar\\\\downloads)\\\\[A-Za-z0-9_@-]+(\\.[A-Za-z0-9_@-]+)*\\\\probe-apps\\.ps1 [A-Za-z0-9._,-]{1,256}$"
           }
         ]
       },
@@ -77,6 +77,38 @@
             "edge": null,
             "windowMargin": "0px"
           }
+        },
+        {
+          "name": "standalone",
+          "anchor": "top_left",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "width": "100%",
+          "height": "54px",
+          "monitorSelection": {
+            "type": "all"
+          },
+          "dockToEdge": {
+            "enabled": true,
+            "edge": "top",
+            "windowMargin": "0px"
+          }
+        },
+        {
+          "name": "standalone-compact",
+          "anchor": "top_left",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "width": "100%",
+          "height": "46px",
+          "monitorSelection": {
+            "type": "all"
+          },
+          "dockToEdge": {
+            "enabled": true,
+            "edge": "top",
+            "windowMargin": "0px"
+          }
         }
       ]
     },
@@ -92,7 +124,7 @@
         "*.html",
         "*.css",
         "*.js",
-        "*.json",
+        "user-config.example.json",
         "vendor/*.mjs",
         "vendor/*.js"
       ],

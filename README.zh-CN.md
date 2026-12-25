@@ -46,8 +46,8 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 ### 在 Zebar 中启用
 
 打开 Zebar 设置 -> **My widgets** -> 启用 `atri-bar` 中的 `main-bar`：
-- `regular` 布局选用 `default` 预设（54px）
-- `compact` 布局选用 `compact` 预设（46px）
+- 配合 GlazeWM：`regular` 布局选 `default`（54px），`compact` 布局选 `compact`（46px）
+- 单独使用 Zebar：选 `standalone`（54px）或 `standalone-compact`（46px），自动为顶部预留工作区
 
 ## 本地配置（`user-config.json`）
 
@@ -86,7 +86,7 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 | `regular` | `default` | `54px` | `34px` | `7 + 34 + G`（如 `54px`～`60px`） |
 | `compact` | `compact` | `46px` | `28px` | `7 + 28 + G`（如 `G=15px` 时配 `50px`） |
 
-如单独使用 Zebar，可将 `zpack.json` 中对应预设的 `dockToEdge.enabled` 设为 `true`、`edge` 设为 `"top"`。
+如单独使用 Zebar，直接在 Zebar 预设中选择 `standalone` 或 `standalone-compact`，无需修改 `zpack.json`。
 
 ## 交互说明
 
