@@ -11,7 +11,7 @@
 - **4 套主题与 2 种布局尺寸**：内置 `CLOUD`、`SAKURA`、`MATCHA`、`MIDNIGHT` 配色；布局密度（`regular` / `compact`）与数字字体（`mono` / `sans`）可独立配置。
 - **两种系统托盘样式**：支持悬浮面板和顶栏内展开，右键点击托盘按钮（`⌄`）可切换样式；中键点击图标可固定在顶栏，最多 4 个。
 - **系统状态监控**：显示 CPU、内存（点击 `MEM` 切换百分比与已用 `GB`）、NVIDIA 显卡（通过 `nvidia-smi` 读取，无独显时自动隐藏，右键可暂停轮询）、电池、网络及天气。
-- **媒体控制**：基于 Windows SMTC 提供播放控制，左键点击歌曲名称可聚焦来源窗口，右键点击媒体区域可在多个播放源之间切换（若播放器未显示，请确认已在播放器设置中开启 SMTC）。
+- **媒体控制**：基于 Windows SMTC 提供播放控制，左键点击歌曲名称可聚焦来源窗口（需配合 GlazeWM 且匹配到对应窗口），右键点击媒体区域可在多个播放源之间切换（若播放器未显示，请确认已在播放器设置中开启 SMTC）。
 - **中英文与自定义应用**：跟随系统语言切换星期、常见系统应用名称和部分提示文案，并支持按进程名自定义显示名称与图标。
 - **本地图标与 SDK**：使用内置 SVG 图标（无需安装 Nerd Font）及本地打包的 `zebar@3.3.1` SDK，启动不依赖外网 CDN（天气数据仍需联网获取）。
 
@@ -62,6 +62,7 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
   "trayShowCount": false,
   "trayHideSystemIcons": false,
   "memoryDisplay": "pct",
+  "showAdjacentWorkspaces": true,
   "gpuBatteryPollSec": 15,
   "apps": {}
 }
@@ -74,6 +75,7 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 - `trayShowCount`：是否在托盘按钮旁显示隐藏图标数量（默认 `false`）。
 - `trayHideSystemIcons`：是否隐藏系统自带的音量、电池、网络重复图标（默认 `false`）。
 - `memoryDisplay`：内存默认显示 `"pct"`（百分比）或 `"gb"`（已用 GB），点击顶栏 `MEM` 也可切换。
+- `showAdjacentWorkspaces`：是否在当前数字工作区左右显示紧邻的空工作区（默认 `true`）。
 - `gpuBatteryPollSec`：离电状态下 `nvidia-smi` 的轮询间隔秒数（默认 `15`）。
 - `apps`：按进程名（不含 `.exe`）自定义显示名称和图标（可选：`ai`/`code`/`terminal`/`browser`/`chat`/`folder`/`media`/`game`/`doc`/`shield`/`creative`/`settings`/`default`）。
 

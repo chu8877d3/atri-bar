@@ -225,6 +225,8 @@ body[data-density='compact'] .win-btn .svg-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   gap: 3px;
   min-width: 22px;
   height: 20px;
@@ -303,6 +305,7 @@ body[data-density='compact'] .workspace.focused {
 .wm-controls {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 4px;
 }
 
@@ -1047,18 +1050,51 @@ body[data-density='compact'] .gpu-extra {
   line-height: 1;
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 1460px) {
+  .app {
+    gap: 6px;
+    padding: 6px 8px 0;
+  }
+  .island {
+    gap: 4px;
+    padding: 0 4px;
+  }
+  .module {
+    padding: 0 6px;
+  }
   .systray.mode-inline.inline-open .tray-inline {
-    max-width: 140px;
+    max-width: 165px;
   }
   .media-capsule {
-    max-width: 150px;
+    max-width: 185px;
   }
   .media-text {
-    max-width: 78px;
+    max-width: 105px;
   }
   .net-tag {
-    max-width: 52px;
+    max-width: 64px;
+  }
+}
+
+@media (max-width: 1400px) {
+  .spark-svg,
+  .vol-track {
+    display: none;
+  }
+}
+
+@media (max-width: 1280px) {
+  .systray.mode-inline.inline-open .tray-inline {
+    max-width: 120px;
+  }
+  .media-capsule {
+    max-width: 145px;
+  }
+  .media-text {
+    max-width: 72px;
+  }
+  .net-tag {
+    max-width: 48px;
   }
 }
 

@@ -30,6 +30,12 @@ globalThis.window = {
 };
 
 const {
+  extractSessionProcHints,
+  findMediaSourceWindow,
+  getValidMediaSessions,
+} = await import('../media-utils.js');
+
+const {
   resolveApp,
   resolveKnownAppName,
   setAppLocale,
@@ -211,4 +217,48 @@ test('zpack.json includeFiles avoids *.json wildcard and argsRegex rejects trave
     re.test('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\\Users\\alice\\.glzr\\zebar\\atri-bar\\probe-apps.ps1 code;calc'),
     false,
   );
+});
+
+test('media-utils rejects generic AUMID false matches and ambiguous browser windows', () => {
+  const hints = extractSessionProcHints('com.example.player!App');
+  assert.equal(hints.includes('app'), false);
+
+  const unrelatedWin = { id: 'w1', processName: 'MyApplication', title: 'Editor' };
+  const falseMatch = findMediaSourceWindow(
+    { sessionId: 'com.example.player!App', title: 'Track', artist: 'Artist' },
+    [unrelatedWin],
+  );
+  assert.equal(falseMatch, null);
+
+  const chrome1 = { id: 'c1', processName: 'chrome', title: 'GitHub - Google Chrome' };
+  const chrome2 = { id: 'c2', processName: 'chrome', title: 'Docs - Google Chrome' };
+  const ambiguous = findMediaSourceWindow(
+    { sessionId: 'Chrome.ABC', title: 'Unrelated Song', artist: 'Singer' },
+    [chrome1, chrome2],
+  );
+  assert.equal(ambiguous, null);
+
+  const chrome3 = { id: 'c3', processName: 'chrome', title: 'Métropole - YouTube - Google Chrome' };
+  const matched = findMediaSourceWindow(
+    { sessionId: 'Chrome.ABC', title: 'Métropole', artist: 'Anomalie' },
+    [chrome1, chrome3],
+  );
+  assert.equal(matched?.id, 'c3');
+
+  const spotifyWin = { id: 's1', processName: 'Spotify', title: 'Spotify Premium' };
+  const spotifyMatch = findMediaSourceWindow(
+    { sessionId: 'SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify', title: 'Song', artist: 'Artist' },
+    [chrome1, spotifyWin],
+  );
+  assert.equal(spotifyMatch?.id, 's1');
+
+  const valid = getValidMediaSessions({
+    currentSession: { sessionId: 'a', title: 'A', artist: '' },
+    allSessions: [
+      { sessionId: 'a', title: 'A', artist: '' },
+      { sessionId: 'b', title: '', artist: '' },
+      { sessionId: 'c', title: 'C', artist: 'X' },
+    ],
+  });
+  assert.equal(valid.length, 2);
 });
