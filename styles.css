@@ -643,6 +643,11 @@ body[data-density='compact'] .media-capsule {
   animation: eqWave 0.66s ease-in-out 0.28s infinite;
 }
 
+.media-capsule.can-focus .media-text,
+.media-capsule.can-focus .eq-bars {
+  cursor: pointer;
+}
+
 .media-text {
   overflow: hidden;
   text-overflow: ellipsis;

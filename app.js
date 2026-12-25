@@ -644,6 +644,86 @@ function getValidMediaSessions(media) {
   return result;
 }
 
+function extractSessionProcHints(sessionId) {
+  const raw = String(sessionId ?? '').trim();
+  if (!raw) return [];
+  const leaf = raw.replace(/^.*[\\/]/, '');
+  const hints = new Set();
+
+  const pushClean = val => {
+    const clean = String(val ?? '')
+      .replace(/\.exe$/i, '')
+      .replace(/_[a-z0-9]{10,}$/i, '')
+      .trim()
+      .toLowerCase();
+    if (!clean) return;
+    hints.add(clean);
+    const dotLast = clean.split('.').pop();
+    if (dotLast && dotLast.length >= 2) hints.add(dotLast);
+    if (clean.includes('msedge')) hints.add('msedge');
+    if (clean.includes('chrome')) hints.add('chrome');
+    if (clean.includes('firefox')) hints.add('firefox');
+    if (clean.includes('brave')) hints.add('brave');
+    if (clean.includes('spotify')) hints.add('spotify');
+    if (clean.includes('cloudmusic')) hints.add('cloudmusic');
+    if (clean.includes('qqmusic')) hints.add('qqmusic');
+    if (clean.includes('bilibili')) hints.add('bilibili');
+  };
+
+  for (const part of leaf.split('!')) {
+    pushClean(part);
+  }
+  return Array.from(hints);
+}
+
+function findMediaSourceWindow(session, windows) {
+  const list = Array.isArray(windows) ? windows : [];
+  if (!session || list.length === 0) return null;
+
+  const titleNeedle = String(session.title ?? '').trim().toLowerCase();
+  const hints = extractSessionProcHints(session.sessionId);
+
+  if (hints.length > 0) {
+    const exact = list.filter(w => {
+      const p = String(w.processName ?? '').replace(/\.exe$/i, '').toLowerCase();
+      return p && hints.includes(p);
+    });
+    const candidates =
+      exact.length > 0
+        ? exact
+        : list.filter(w => {
+            const p = String(w.processName ?? '').replace(/\.exe$/i, '').toLowerCase();
+            return p && hints.some(h => h.length >= 3 && (p.includes(h) || h.includes(p)));
+          });
+
+    if (candidates.length === 1) return candidates[0];
+    if (candidates.length > 1) {
+      if (titleNeedle.length >= 2) {
+        const byTitle = candidates.find(w => String(w.title ?? '').toLowerCase().includes(titleNeedle));
+        if (byTitle) return byTitle;
+      }
+      return candidates[0];
+    }
+  }
+
+  if (titleNeedle.length >= 3) {
+    return list.find(w => String(w.title ?? '').toLowerCase().includes(titleNeedle)) ?? null;
+  }
+
+  return null;
+}
+
+function resolveMediaSourceName(session, matchedWin) {
+  if (matchedWin) {
+    return resolveApp(matchedWin).name;
+  }
+  const hints = extractSessionProcHints(session?.sessionId);
+  if (hints.length > 0) {
+    return resolveApp({ processName: hints[0] }).name;
+  }
+  return '';
+}
+
 function renderMedia(output) {
   const media = output.media;
   const sessions = getValidMediaSessions(media);
@@ -655,6 +735,7 @@ function renderMedia(output) {
     prevPlayingMediaKeys.clear();
     capsule.dataset.sig = '';
     delete capsule.dataset.sessionId;
+    delete capsule.dataset.playerWinId;
     capsule.classList.add('hidden');
     divider.classList.add('hidden');
     return;
@@ -687,15 +768,28 @@ function renderMedia(output) {
   const label = [smtcSession.title, smtcSession.artist].filter(Boolean).join(' · ');
   const isPlaying = Boolean(smtcSession.isPlaying);
   const sessionId = typeof smtcSession.sessionId === 'string' ? smtcSession.sessionId : '';
-  const tip =
-    sessions.length > 1
-      ? `${label}\nSource ${sessionIdx + 1}/${sessions.length} · Right-click to switch`
-      : label;
-  const sig = `smtc|${selectedMediaKey}|${label}|${isPlaying ? 1 : 0}|${sessionIdx}/${sessions.length}`;
+  const sourceWin = findMediaSourceWindow(smtcSession, output.glazewm?.allWindows);
+  const sourceName = resolveMediaSourceName(smtcSession, sourceWin);
+  const sourceHeader = sourceName
+    ? sessions.length > 1
+      ? `${sourceName} (${sessionIdx + 1}/${sessions.length})`
+      : sourceName
+    : sessions.length > 1
+      ? `Source ${sessionIdx + 1}/${sessions.length}`
+      : '';
+  const hintParts = [];
+  if (sourceWin) hintParts.push('Left-click focus');
+  if (sessions.length > 1) hintParts.push('Right-click switch');
+  const secondLine = [sourceHeader, ...hintParts].filter(Boolean).join(' · ');
+  const tip = secondLine ? `${label}\n${secondLine}` : label;
+  const sourceWinId = sourceWin?.id ?? '';
+  const sig = `smtc|${selectedMediaKey}|${label}|${isPlaying ? 1 : 0}|${sessionIdx}/${sessions.length}|${sourceName}|${sourceWinId}`;
   if (capsule.dataset.sig !== sig) {
     capsule.dataset.sig = sig;
-    capsule.className = 'media-capsule';
+    capsule.className = sourceWinId ? 'media-capsule can-focus' : 'media-capsule';
     capsule.dataset.sessionId = sessionId;
+    if (sourceWinId) capsule.dataset.playerWinId = sourceWinId;
+    else delete capsule.dataset.playerWinId;
     const playingClass = isPlaying ? 'playing' : '';
     const playBtnIcon = isPlaying ? ICONS.pause : ICONS.play;
     const playBtnTitle = isPlaying ? 'Pause' : 'Play';
@@ -1348,15 +1442,33 @@ function bindEvents() {
   );
 
   const mediaCapsuleEl = document.getElementById('media-capsule');
-  mediaCapsuleEl.addEventListener('click', e => {
+  mediaCapsuleEl.addEventListener('click', async e => {
     const btn = e.target.closest('[data-media]');
-    if (!btn || !lastOutput?.media) return;
-    const action = btn.dataset.media;
-    const sessionId = e.currentTarget.dataset.sessionId;
-    const args = sessionId ? { sessionId } : undefined;
-    if (action === 'prev') lastOutput.media.previous?.(args);
-    if (action === 'toggle') lastOutput.media.togglePlayPause?.(args);
-    if (action === 'next') lastOutput.media.next?.(args);
+    if (btn && lastOutput?.media) {
+      const action = btn.dataset.media;
+      const sessionId = e.currentTarget.dataset.sessionId;
+      const args = sessionId ? { sessionId } : undefined;
+      if (action === 'prev') lastOutput.media.previous?.(args);
+      if (action === 'toggle') lastOutput.media.togglePlayPause?.(args);
+      if (action === 'next') lastOutput.media.next?.(args);
+      return;
+    }
+
+    const winId = e.currentTarget.dataset.playerWinId;
+    if (winId && lastOutput?.glazewm) {
+      const wm = lastOutput.glazewm;
+      const ownerWs = (wm.allWorkspaces ?? wm.currentWorkspaces ?? []).find(ws =>
+        collectWindows(ws).some(w => w.id === winId),
+      );
+      if (ownerWs && !ownerWs.isDisplayed) {
+        await wm.runCommand(`focus --workspace ${ownerWs.name}`);
+      }
+      const freshTarget = (lastOutput?.glazewm?.allWindows ?? wm.allWindows ?? []).find(w => w.id === winId);
+      if (freshTarget?.state?.type === 'minimized') {
+        await wm.runCommand('toggle-minimized', winId);
+      }
+      await wm.runCommand(`focus --container-id ${winId}`);
+    }
   });
 
   mediaCapsuleEl.addEventListener('contextmenu', e => {
