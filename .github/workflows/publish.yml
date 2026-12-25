@@ -48,8 +48,10 @@ jobs:
           winget install --id glzr-io.zebar --version 3.3.1 --exact --silent --accept-package-agreements --accept-source-agreements
           $zebar = @(
             "$env:ProgramFiles\glzr.io\Zebar\zebar.exe",
-            "$env:LOCALAPPDATA\Programs\Zebar\zebar.exe"
-          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+            "$env:ProgramFiles\Zebar\zebar.exe",
+            "$env:LOCALAPPDATA\Programs\Zebar\zebar.exe",
+            (Get-Command zebar -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -ErrorAction SilentlyContinue)
+          ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
           if (-not $zebar) { throw "zebar.exe not found after install" }
           "ZEBAR_EXE=$zebar" | Out-File -FilePath $env:GITHUB_ENV -Append
 
@@ -58,6 +60,7 @@ jobs:
         shell: pwsh
         env:
           ZEBAR_PUBLISH_TOKEN: ${{ secrets.ZEBAR_PUBLISH_TOKEN }}
+          RELEASE_NOTES: ${{ github.event.release.body }}
         run: |
           $localUserFiles = Get-ChildItem -Path '.' -File -ErrorAction SilentlyContinue | Where-Object {
             $_.Name -in @('user-config.json', 'user-apps.json', 'user-custom.css') -or
@@ -73,6 +76,9 @@ jobs:
             "--commit-sha", "${{ github.sha }}",
             "--release-url", "${{ github.event.release.html_url || format('https://github.com/{0}/releases', github.repository) }}"
           )
+          if ($env:RELEASE_NOTES) {
+            $args += @("--release-notes", $env:RELEASE_NOTES)
+          }
           $ver = "${{ inputs.version }}"
           if ($ver) {
             $args += @("--version-override", $ver)

@@ -140,4 +140,4 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 
 ## 开源协议
 
-[MIT](./LICENSE)
+[GPL-3.0](./LICENSE)（与内置的 `zebar@3.3.1` 客户端 SDK 协议保持一致，详见 [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md)）。
