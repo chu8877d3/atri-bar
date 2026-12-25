@@ -39,6 +39,8 @@ const { createStrings } = await import('../i18n.js');
 const { formatRate, formatDurationMs, buildSparkPaths, escapeHtml, renderBrandIcon } = await import('../ui-icons.js');
 const { collectWindows, buildDisplayWorkspaces } = await import('../wm-panel.js');
 const { parseNvidiaLine, formatKeyboardLayout, extractPrimaryIpv4, nextNetworkView } = await import('../telemetry-panel.js');
+const { buildAppearanceConfigSnippet } = await import('../appearance-panel.js');
+const { collectAudioDevices, computeAudioPopoverSize } = await import('../audio-panel.js');
 const { clampPopoverPhysX } = await import('../popover-bridge.js');
 const {
   buildCalendarGrid,
@@ -72,6 +74,9 @@ const {
   getThemeCycle,
   loadUserConfig,
   loadUserCustomCss,
+  loadAppearanceOverrides,
+  saveAppearanceOverrides,
+  resetAppearanceOverrides,
   loadTrayMode,
   saveTrayMode,
   loadTrayPrefs,
@@ -506,4 +511,49 @@ test('Phase 2: focus timer state machine and popover anchor clamping', () => {
   assert.equal(clampPopoverPhysX(2550, 300, 0, 2560, 4), 2256);
   assert.equal(clampPopoverPhysX(1280, 300, 0, 2560, 4), 1130);
   assert.equal(clampPopoverPhysX(2600, 300, 2560, 1920, 4), 2564);
+});
+
+test('Phase 3: appearance overrides yield to user-config edits and audio devices normalize cleanly', () => {
+  memStorage.clear();
+  const baseA = { density: 'regular', font: 'mono', brandIcon: 'windows' };
+  saveAppearanceOverrides({ density: 'compact', brandIcon: 'cat' }, baseA);
+  assert.deepEqual(loadAppearanceOverrides(baseA), { density: 'compact', brandIcon: 'cat' });
+
+  // Editing user-config.json clears stale localStorage overrides automatically.
+  const baseB = { density: 'regular', font: 'sans', brandIcon: 'windows' };
+  assert.deepEqual(loadAppearanceOverrides(baseB), {});
+
+  saveAppearanceOverrides({ font: 'sans' }, baseB);
+  assert.deepEqual(loadAppearanceOverrides(baseB), { font: 'sans' });
+  resetAppearanceOverrides();
+  assert.deepEqual(loadAppearanceOverrides(baseB), {});
+
+  const snippet = JSON.parse(buildAppearanceConfigSnippet({ density: 'compact', font: 'sans', brandIcon: 'cat' }));
+  assert.deepEqual(snippet, { density: 'compact', font: 'sans', brandIcon: 'cat' });
+
+  // Audio device deduplication & bounds.
+  const collected = collectAudioDevices({
+    defaultPlaybackDevice: { deviceId: 'spk1', name: 'Speakers', volume: 64.4, isMuted: false },
+    playbackDevices: [
+      { deviceId: 'spk1', name: 'Speakers', volume: 64.4, isMuted: false },
+      { id: 'hp1', name: 'Headphones', volume: 120, isMuted: true },
+    ],
+    defaultRecordingDevice: { deviceId: 'mic1', name: 'Mic Array', volume: 80, isMuted: true },
+    recordingDevices: [
+      { deviceId: 'mic1', name: 'Mic Array', volume: 80, isMuted: true },
+    ],
+  });
+  assert.equal(collected.playback.length, 2);
+  assert.equal(collected.playback[0].isDefault, true);
+  assert.equal(collected.playback[0].volume, 64);
+  assert.equal(collected.playback[1].id, 'hp1');
+  assert.equal(collected.playback[1].volume, 100);
+  assert.equal(collected.playback[1].isMuted, true);
+  assert.equal(collected.recording.length, 1);
+  assert.equal(collected.recording[0].isMuted, true);
+
+  assert.deepEqual(computeAudioPopoverSize(0, 0), { width: 304, height: 120 });
+  const sized = computeAudioPopoverSize(2, 1);
+  assert.equal(sized.width, 304);
+  assert.ok(sized.height >= 240 && sized.height <= 380);
 });

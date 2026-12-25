@@ -9,7 +9,7 @@ A floating top bar for Windows 11, built with **Zebar v3**. Works standalone, or
 ## Features
 
 - **6 themes & 2 layouts**: 3 light (`CLOUD`, `SAKURA`, `MATCHA`) and 3 dark (`MIDNIGHT`, `TWILIGHT`, `OBSIDIAN`) themes, optional custom `themeCycle`, `autoTheme` following Windows light/dark mode, customizable left `brandIcon`, and independent layout density (`regular` / `compact`) and numeral font (`mono` / `sans`) options.
-- **Dual-mode system tray & calendar popover**: Switch between a floating icon grid and an in-bar horizontal drawer by right-clicking the tray button (`⌄`). Middle-click any tray icon to pin up to 4 icons to the bar. Left-click the clock to open a floating month calendar with a lightweight focus timer (15 / 25 / 45 min), reusing the same popover window with no extra WebView2 process.
+- **Shared popover panels**: Reuses a single pre-warmed popover window (zero extra WebView2 processes) for the floating system tray (`⌄`), month calendar + focus timer (left-click clock), visual appearance switcher (middle-click / Shift-click left brand icon), and audio/microphone mixer (right-click volume). Right-click `⌄` still toggles the in-bar tray drawer, and middle-click pins up to 4 tray icons.
 - **System monitors**: CPU, memory (click `MEM` to toggle `%` and used `GB`), NVIDIA GPU via `nvidia-smi` (auto-hides if unavailable; right-click to pause), battery, network, and weather.
 - **Media controls**: Reads Windows SMTC sessions with optional playback buttons (`mediaShowControls`), hover marquee for long track titles, left-click to focus the source window (when using GlazeWM and a matching window is found), middle-click to play/pause, and right-click or scroll wheel to cycle between active media sources. Make sure SMTC is enabled in your media player.
 - **Localization & custom apps**: Follows system language (`zh` / `en`) for weekdays, common built-in app names, and tooltips; supports per-process display name and icon overrides in `user-config.json`.
@@ -125,12 +125,12 @@ Without GlazeWM, select the `standalone` or `standalone-compact` preset in Zebar
 
 ## Controls
 
-- **Left brand icon**: Left-click to cycle themes; scroll wheel for previous/next; right-click to toggle between your `light` and `dark` themes.
+- **Left brand icon**: Left-click to cycle themes; scroll wheel for previous/next; right-click to toggle between your `light` and `dark` themes; middle-click (or Shift-click) to open the appearance quick-switcher.
 - **Workspaces**: Click to focus; scroll wheel to switch active workspaces.
 - **Window list**: Left-click to focus or minimize; middle-click to close; right-click to toggle centered floating.
 - **Media & clock**: Left-click clock to open the calendar and focus timer popover; right-click clock to toggle seconds; click media title to focus its source window; hover long titles to scroll; middle-click to play/pause; right-click or scroll wheel on the media capsule to switch between active SMTC sources.
 - **System tray (`⌄`)**: Left-click to toggle; right-click `⌄` to switch between floating popover and inline drawer; middle-click any tray icon to pin/unpin (up to 4).
-- **Audio**: Click to mute; scroll wheel to adjust volume.
+- **Audio**: Left-click to mute playback; scroll wheel to adjust volume; right-click to open the audio & microphone mixer popover; middle-click to mute/unmute the default microphone.
 - **Network**: Click to cycle between download rate, download + upload rate, and local IPv4 address.
 - **Memory (`MEM`)**: Click to toggle `%` and used `GB`.
 - **GPU**: Click to toggle temperature; right-click to pause or resume polling.

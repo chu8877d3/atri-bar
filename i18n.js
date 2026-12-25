@@ -72,8 +72,8 @@ export function createStrings(locale) {
     locale: isZh ? 'zh' : 'en',
     htmlLang: isZh ? 'zh-CN' : 'en',
     themeButtonTitle: isZh
-      ? '左键切换主题 · 滚轮前后翻切 · 右键昼夜互切'
-      : 'Click to cycle themes · Scroll prev/next · Right-click light/dark',
+      ? '左键切主题 · 滚轮翻切 · 右键昼夜互切 · 中键外观面板'
+      : 'Click cycle · Scroll prev/next · Right-click light/dark · Middle-click appearance',
     themeButtonAria: isZh ? '切换主题' : 'Switch theme',
     clockTitle: isZh ? '左键日历与计时 · 右键开关秒数' : 'Left-click calendar & timer · Right-click toggle seconds',
     timerDoneToast: isZh ? '专注计时完成' : 'Focus complete',
@@ -102,10 +102,22 @@ export function createStrings(locale) {
     mediaNext: isZh ? '下一首' : 'Next',
     mediaPlay: isZh ? '播放' : 'Play',
     mediaPause: isZh ? '暂停' : 'Pause',
-    audioTip: (name, muted, vol) =>
-      isZh
-        ? `${name || '音频'}：${muted ? '已静音' : `${vol}%`}（点击静音，滚轮调音量）`
-        : `${name || 'Audio'}: ${muted ? 'Muted' : `${vol}%`} (Click mute, scroll adjust)`,
+    audioTip: (name, muted, vol, micMuted = false, hasMic = false) => {
+      const base = isZh
+        ? `${name || '音频'}：${muted ? '已静音' : `${vol}%`}`
+        : `${name || 'Audio'}: ${muted ? 'Muted' : `${vol}%`}`;
+      const micLine = hasMic
+        ? isZh
+          ? `麦克风：${micMuted ? '已静音' : '开启'}`
+          : `Mic: ${micMuted ? 'Muted' : 'Active'}`
+        : '';
+      const hint = isZh
+        ? '左键静音 · 滚轮调音量 · 右键混音面板 · 中键静音麦克风'
+        : 'Click mute · Scroll volume · Right-click mixer · Middle-click mute mic';
+      return [base, micLine, hint].filter(Boolean).join('\n');
+    },
+    micToastMuted: isZh ? '麦克风：已静音' : 'MIC: MUTED',
+    micToastLive: isZh ? '麦克风：已开启' : 'MIC: ACTIVE',
     netNone: isZh ? '无网络连接' : 'No network',
     netDown: rate => (isZh ? `下载：${rate}/s` : `Down: ${rate}/s`),
     netUp: rate => (isZh ? `上传：${rate}/s` : `Up: ${rate}/s`),
