@@ -31,10 +31,21 @@ export const BRAND_ICONS = {
   ),
 };
 
+export function parseLocalBrandAsset(brandIcon) {
+  const raw = String(brandIcon ?? '').trim().replace(/\\/g, '/');
+  const m = raw.match(/^(?:\.\/)?(user-[A-Za-z0-9._-]+\.(?:svg|png))$/i);
+  if (!m || m[1].includes('..')) return null;
+  return `./${m[1]}`;
+}
+
 export function renderBrandIcon(brandIcon = 'windows') {
   const raw = String(brandIcon ?? '').trim();
   const key = raw.toLowerCase();
   if (BRAND_ICONS[key]) return BRAND_ICONS[key];
+  const localAsset = parseLocalBrandAsset(raw);
+  if (localAsset) {
+    return `<img class="brand-img" src="${escapeHtml(localAsset)}" alt="" />`;
+  }
   if (raw) {
     const glyph = Array.from(raw).slice(0, 2).join('');
     return `<span class="brand-glyph" aria-hidden="true">${escapeHtml(glyph)}</span>`;
@@ -86,10 +97,6 @@ export const ICONS = {
   ),
   micOff: svg(
     '<line x1="2.5" y1="2.5" x2="21.5" y2="21.5"/><path d="M9 9v1.8a3 3 0 0 0 5.1 2.1"/><path d="M15 9.3V5.8a3 3 0 0 0-5.4-1.8"/><path d="M5.5 10.8a6.5 6.5 0 0 0 10.6 5"/><line x1="12" y1="17.3" x2="12" y2="21"/><line x1="8.8" y1="21" x2="15.2" y2="21"/>',
-    13,
-  ),
-  palette: svg(
-    '<path d="M12 3a9 9 0 0 0 0 18h1.4a2.2 2.2 0 0 0 1.6-3.7 1.8 1.8 0 0 1 1.3-3h1.5A3.2 3.2 0 0 0 21 11a8 8 0 0 0-9-8z"/><circle cx="7.8" cy="10.2" r="1" fill="currentColor" stroke="none"/><circle cx="11.4" cy="7.6" r="1" fill="currentColor" stroke="none"/><circle cx="15.6" cy="9.2" r="1" fill="currentColor" stroke="none"/>',
     13,
   ),
   ethernet: svg(

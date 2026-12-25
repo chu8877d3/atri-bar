@@ -72,9 +72,9 @@ export function createStrings(locale) {
     locale: isZh ? 'zh' : 'en',
     htmlLang: isZh ? 'zh-CN' : 'en',
     themeButtonTitle: isZh
-      ? '左键外观面板 · 右键昼夜互切 · 滚轮翻切主题'
-      : 'Left-click appearance · Right-click light/dark · Scroll cycle themes',
-    themeButtonAria: isZh ? '外观设置' : 'Appearance settings',
+      ? '左键选择主题 · 右键昼夜互切 · 滚轮翻切主题'
+      : 'Left-click themes · Right-click light/dark · Scroll cycle themes',
+    themeButtonAria: isZh ? '选择主题' : 'Choose theme',
     clockTitle: isZh
       ? '左键日历与计时 · 右键开关秒数 · 中键启停计时'
       : 'Left-click calendar & timer · Right-click seconds · Middle-click start/pause timer',

@@ -9,7 +9,7 @@ A floating top bar for Windows 11, built with **Zebar v3**. Works standalone, or
 ## Features
 
 - **6 themes & 2 layouts**: 3 light (`CLOUD`, `SAKURA`, `MATCHA`) and 3 dark (`MIDNIGHT`, `TWILIGHT`, `OBSIDIAN`) themes, optional custom `themeCycle`, `autoTheme` following Windows light/dark mode, customizable left `brandIcon`, and independent layout density (`regular` / `compact`) and numeral font (`mono` / `sans`) options.
-- **Shared popover panels**: Reuses a single pre-warmed popover window (zero extra WebView2 processes) across four left-click panels — appearance switcher (left brand icon), month calendar + focus timer (clock), floating system tray (`⌄`), and audio/microphone mixer (volume). Right-click handles quick toggles without opening a panel, and middle-click pins up to 4 tray icons.
+- **Shared popover panels**: Reuses a single pre-warmed popover window (zero extra WebView2 processes) across four left-click runtime panels — theme picker (left brand icon), month calendar + focus timer (clock), floating system tray (`⌄`), and audio/microphone mixer (volume). Right-click handles quick toggles without opening a panel, and middle-click pins up to 4 tray icons.
 - **System monitors**: CPU, memory (click `MEM` to toggle `%` and used `GB`), NVIDIA GPU via `nvidia-smi` (auto-hides if unavailable; right-click to pause), battery, network, and weather.
 - **Media controls**: Reads Windows SMTC sessions with optional playback buttons (`mediaShowControls`), hover marquee for long track titles, left-click to focus the source window (when using GlazeWM and a matching window is found), middle-click to play/pause, and right-click or scroll wheel to cycle between active media sources. Make sure SMTC is enabled in your media player.
 - **Localization & custom apps**: Follows system language (`zh` / `en`) for weekdays, common built-in app names, and tooltips; supports per-process display name and icon overrides in `user-config.json`.
@@ -58,6 +58,8 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
   "locale": "auto",
   "density": "regular",
   "font": "mono",
+  "fontFamily": "",
+  "monoFontFamily": "",
   "brandIcon": "windows",
   "themeCycle": [],
   "autoTheme": {
@@ -93,8 +95,10 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
 | :--- | :--- | :--- | :--- |
 | `locale` | `"auto"` \| `"en"` \| `"zh"` | `"auto"` | Language for weekdays, built-in app names, and tooltips |
 | `density` | `"regular"` \| `"compact"` | `"regular"` | `regular` (34px island) or `compact` (28px island), independent of `font` |
-| `font` | `"mono"` \| `"sans"` | `"mono"` | Monospace or system sans-serif numerals (both use `tabular-nums`) |
-| `brandIcon` | string | `"windows"` | Left button icon: `windows`, `sparkle`, `cat`, `cherry`, `terminal`, `prism`, or 1–2 custom characters |
+| `font` | `"mono"` \| `"sans"` | `"mono"` | Default numeric font style (`mono` or UI `sans`, both with `tabular-nums`) |
+| `fontFamily` | string | `""` | Optional custom UI font family name(s), e.g. `"Inter, MiSans"` |
+| `monoFontFamily` | string | `""` | Optional custom monospace/numeric font family, e.g. `"Maple Mono"` |
+| `brandIcon` | string | `"windows"` | Left button icon: built-in (`windows`, `sparkle`, `cat`, `cherry`, `terminal`, `prism`), 1–2 characters, or a local `./user-*.svg` / `./user-*.png` file |
 | `themeCycle` | string[] | `[]` | Subset of themes to cycle through (empty cycles all 6 themes) |
 | `autoTheme` | object | `{ enabled: false, light: "cloud", dark: "midnight" }` | Follow Windows light/dark mode; `light`/`dark` also set right-click toggle targets |
 | `trayMode` | `"popover"` \| `"inline"` | `"popover"` | Floating icon grid or in-bar drawer (also toggleable via right-click) |
@@ -127,7 +131,7 @@ Without GlazeWM, select the `standalone` or `standalone-compact` preset in Zebar
 
 All modules follow one interaction grammar: **left-click** opens a panel (or primary action), **right-click** runs a quick toggle, **middle-click** triggers a direct power shortcut, and **scroll wheel** adjusts or steps through values.
 
-- **Left brand icon**: Left-click opens the appearance switcher; right-click toggles `light` / `dark`; scroll wheel cycles themes.
+- **Left brand icon**: Left-click opens the theme picker; right-click toggles `light` / `dark`; scroll wheel cycles themes.
 - **Workspaces**: Left-click to focus; scroll wheel to switch active workspaces.
 - **Window list**: Left-click to focus or minimize; right-click to toggle centered floating; middle-click to close.
 - **Media & clock**: Left-click clock opens the calendar and focus timer; right-click clock toggles seconds; middle-click clock starts/pauses the timer. Click media title to focus its source window; hover long titles to scroll; right-click or scroll wheel to switch SMTC sources; middle-click to play/pause.

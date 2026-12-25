@@ -1,12 +1,12 @@
-import { APPEARANCE_POPOVER_SIZE, createAppearancePanel } from './appearance-panel.js';
 import { createAudioPanel } from './audio-panel.js';
 import { CALENDAR_POPOVER_SIZE, loadTimerState } from './calendar-core.js';
 import { createCalendarPanel } from './calendar-panel.js';
+import { THEME_POPOVER_SIZE, createThemePanel } from './theme-panel.js';
 import {
+  applyCustomFonts,
   broadcastMessage,
   computePopoverDimensions,
   createTrayProcessor,
-  loadAppearanceOverrides,
   loadTheme,
   loadTrayPrefs,
   loadUserConfig,
@@ -16,9 +16,8 @@ import {
   togglePinTrayKey,
 } from './tray-core.js';
 
-const VALID_PANELS = new Set(['tray', 'calendar', 'appearance', 'audio']);
+const VALID_PANELS = new Set(['tray', 'calendar', 'theme', 'audio']);
 
-let baseConfig = {};
 let trayPrefs = loadTrayPrefs();
 let locale = resolveLocale();
 let lastTrayOutput = null;
@@ -42,7 +41,7 @@ const processTray = createTrayProcessor(() => {
 });
 
 let calendarPanel = null;
-let appearancePanel = null;
+let themePanel = null;
 let audioPanel = null;
 
 function applyTheme(themeId) {
@@ -62,6 +61,7 @@ function triggerPopAnim() {
 }
 
 function normalizePanel(panel) {
+  if (panel === 'appearance') return 'theme';
   return VALID_PANELS.has(panel) ? panel : 'tray';
 }
 
@@ -70,7 +70,7 @@ function applyPanelVisibility(panel) {
   const views = {
     tray: document.getElementById('panel-tray'),
     calendar: document.getElementById('panel-calendar'),
-    appearance: document.getElementById('panel-appearance'),
+    theme: document.getElementById('panel-theme'),
     audio: document.getElementById('panel-audio'),
   };
   for (const [key, el] of Object.entries(views)) {
@@ -81,7 +81,7 @@ function applyPanelVisibility(panel) {
     const labels = {
       tray: 'System tray',
       calendar: 'Calendar and Focus Timer',
-      appearance: 'Appearance Settings',
+      theme: 'Theme Picker',
       audio: 'Audio and Microphone',
     };
     card.setAttribute('aria-label', labels[activePanel] || 'Popover');
@@ -126,10 +126,10 @@ function getTargetDimensions(panel, payload) {
       height: Number.isFinite(payload?.height) && payload.height > 0 ? payload.height : CALENDAR_POPOVER_SIZE.height,
     };
   }
-  if (panel === 'appearance') {
+  if (panel === 'theme') {
     return {
-      width: Number.isFinite(payload?.width) && payload.width > 0 ? payload.width : APPEARANCE_POPOVER_SIZE.width,
-      height: Number.isFinite(payload?.height) && payload.height > 0 ? payload.height : APPEARANCE_POPOVER_SIZE.height,
+      width: Number.isFinite(payload?.width) && payload.width > 0 ? payload.width : THEME_POPOVER_SIZE.width,
+      height: Number.isFinite(payload?.height) && payload.height > 0 ? payload.height : THEME_POPOVER_SIZE.height,
     };
   }
   if (panel === 'audio') {
@@ -192,7 +192,6 @@ async function hidePopover() {
   desiredVisible = false;
   isVisible = false;
   calendarPanel?.onHide();
-  appearancePanel?.onHide();
   if (!wasVisible) return;
 
   broadcastMessage({ type: 'POPOVER_STATE', open: false, panel: activePanel, barId: activeBarId });
@@ -241,21 +240,18 @@ async function showPopoverAt(payload) {
 
   applyPanelVisibility(nextPanel);
   if (nextPanel === 'calendar') {
-    appearancePanel?.onHide();
     calendarPanel?.onShow(true);
-  } else if (nextPanel === 'appearance') {
+  } else if (nextPanel === 'theme') {
     calendarPanel?.onHide();
-    appearancePanel?.onShow();
+    themePanel?.onShow();
   } else if (nextPanel === 'audio') {
     calendarPanel?.onHide();
-    appearancePanel?.onHide();
     ensureAudioProvider();
     audioPanel?.render(lastAudioOutput);
     const sz = audioPanel?.getSize(lastAudioOutput);
     lastAudioSizeKey = sz ? `${sz.width}x${sz.height}` : '';
   } else {
     calendarPanel?.onHide();
-    appearancePanel?.onHide();
     if (lastTrayOutput) renderTray(lastTrayOutput);
   }
 
@@ -272,7 +268,6 @@ async function showPopoverAt(payload) {
       desiredVisible = false;
       isVisible = false;
       calendarPanel?.onHide();
-      appearancePanel?.onHide();
       broadcastMessage({ type: 'POPOVER_STATE', open: false, panel: activePanel, barId: activeBarId });
     }
     return;
@@ -286,7 +281,6 @@ async function showPopoverAt(payload) {
       desiredVisible = false;
       isVisible = false;
       calendarPanel?.onHide();
-      appearancePanel?.onHide();
       broadcastMessage({ type: 'POPOVER_STATE', open: false, panel: activePanel, barId: activeBarId });
     }
     return;
@@ -332,7 +326,6 @@ async function destroyPopover() {
   desiredVisible = false;
   isVisible = false;
   calendarPanel?.onHide();
-  appearancePanel?.onHide();
   broadcastMessage({ type: 'POPOVER_CLOSED', barId: activeBarId });
   try {
     await zebarRef?.currentWidget?.()?.close?.();
@@ -454,7 +447,7 @@ function bindEvents() {
   });
 
   calendarPanel?.bindEvents();
-  appearancePanel?.bindEvents();
+  themePanel?.bindEvents();
   audioPanel?.bindEvents();
 
   window.addEventListener('keydown', e => {
@@ -467,11 +460,7 @@ function bindEvents() {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'THEME_CHANGED') {
       applyTheme(msg.theme);
-      if (activePanel === 'appearance') appearancePanel?.render();
-    } else if (msg.type === 'APPEARANCE_CHANGED') {
-      const ov = msg.overrides ?? loadAppearanceOverrides(baseConfig);
-      applyFont(ov.font ?? baseConfig.font);
-      if (activePanel === 'appearance') appearancePanel?.render();
+      if (activePanel === 'theme') themePanel?.render();
     } else if (msg.type === 'TRAY_PREFS_CHANGED') {
       trayPrefs = msg.prefs ?? loadTrayPrefs();
       if (lastTrayOutput) renderTray(lastTrayOutput);
@@ -496,7 +485,6 @@ function bindEvents() {
 
   window.addEventListener('beforeunload', () => {
     calendarPanel?.onHide();
-    appearancePanel?.onHide();
     broadcastMessage({ type: 'POPOVER_CLOSED', barId: activeBarId });
   });
 }
@@ -533,23 +521,21 @@ async function init() {
   const panelParam = params.get('panel');
 
   applyTheme(themeParam || loadTheme());
-  baseConfig = await loadUserConfig();
+  const cfg = await loadUserConfig();
   loadUserCustomCss();
-  const overrides = loadAppearanceOverrides(baseConfig);
-  locale = resolveLocale(localeParam || baseConfig.locale);
-  applyFont(fontParam || overrides.font || baseConfig.font);
+  locale = resolveLocale(localeParam || cfg.locale);
+  applyFont(fontParam || cfg.font);
+  applyCustomFonts(cfg);
   document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
   trayPrefs = loadTrayPrefs();
 
   calendarPanel = createCalendarPanel(document.getElementById('panel-calendar'), {
     getLocale: () => locale,
   });
-  appearancePanel = createAppearancePanel(document.getElementById('panel-appearance'), {
+  themePanel = createThemePanel(document.getElementById('panel-theme'), {
     getLocale: () => locale,
-    getBaseConfig: () => baseConfig,
     getCurrentTheme: () => document.body.getAttribute('data-theme') || loadTheme(),
     onThemeApplied: themeId => applyTheme(themeId),
-    onAppearanceApplied: ov => applyFont(ov?.font ?? baseConfig.font),
   });
   audioPanel = createAudioPanel(document.getElementById('panel-audio'), {
     getLocale: () => locale,
@@ -563,8 +549,8 @@ async function init() {
     applyPanelVisibility(p);
     if (p === 'calendar') {
       calendarPanel.setPreviewState();
-    } else if (p === 'appearance') {
-      appearancePanel.onShow();
+    } else if (p === 'theme') {
+      themePanel.onShow();
     } else if (p === 'audio') {
       audioPanel.render(audioPanel.getPreviewAudio());
     } else {

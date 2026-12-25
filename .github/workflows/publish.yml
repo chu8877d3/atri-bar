@@ -59,8 +59,13 @@ jobs:
         env:
           ZEBAR_PUBLISH_TOKEN: ${{ secrets.ZEBAR_PUBLISH_TOKEN }}
         run: |
-          if ((Test-Path './user-config.json') -or (Test-Path './user-apps.json') -or (Test-Path './user-custom.css')) {
-            throw "Refusing to publish while personal user-config.json, user-apps.json, or user-custom.css exists in the workspace."
+          $localUserFiles = Get-ChildItem -Path '.' -File -ErrorAction SilentlyContinue | Where-Object {
+            $_.Name -in @('user-config.json', 'user-apps.json', 'user-custom.css') -or
+            $_.Name -like 'user-*.svg' -or
+            $_.Name -like 'user-*.png'
+          }
+          if ($localUserFiles) {
+            throw "Refusing to publish while personal user-* files exist in the workspace: $($localUserFiles.Name -join ', ')"
           }
           $args = @(
             "publish",

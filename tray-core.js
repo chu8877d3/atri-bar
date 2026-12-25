@@ -28,9 +28,11 @@ const KEY_TRAY_PREFS = 'atri-bar-tray-prefs-v2';
 const KEY_TRAY_ORDER = 'atri-bar-tray-order-v1';
 const KEY_TRAY_MODE = 'atri-bar-tray-mode-v1';
 const KEY_TRAY_MODE_BASE = 'atri-bar-tray-mode-base-v1';
-const KEY_APPEARANCE = 'atri-bar-appearance-override-v1';
-const KEY_APPEARANCE_BASE = 'atri-bar-appearance-base-v1';
 const KEY_UI_CACHE = 'atri-bar-ui-cache-v1';
+
+const DEFAULT_UI_FONT_STACK = "'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif";
+const DEFAULT_MONO_FONT_STACK = "'JetBrains Mono', 'Cascadia Code', 'Sarasa Mono SC', Consolas, monospace";
+const GENERIC_FONTS = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-monospace']);
 const CHANNEL_NAME = 'atri-bar-sync';
 
 const ICON_GC_TTL_MS = 60_000;
@@ -58,6 +60,8 @@ export const DEFAULT_CONFIG = {
   locale: 'auto',
   density: 'regular',
   font: 'mono',
+  fontFamily: '',
+  monoFontFamily: '',
   brandIcon: 'windows',
   themeCycle: [],
   autoTheme: {
@@ -165,6 +169,38 @@ function sanitizeModulesConfig(raw) {
   return out;
 }
 
+export function sanitizeFontFamily(raw) {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.replace(/[{};<>\r\n\\]/g, '').trim().slice(0, 120);
+  return cleaned;
+}
+
+export function buildFontStack(custom, fallback) {
+  const clean = sanitizeFontFamily(custom);
+  if (!clean) return '';
+  const names = clean
+    .split(',')
+    .map(part => part.trim().replace(/^['"]+|['"]+$/g, '').trim())
+    .filter(Boolean)
+    .map(name => (GENERIC_FONTS.has(name.toLowerCase()) ? name.toLowerCase() : `'${name.replace(/'/g, '')}'`));
+  if (names.length === 0) return '';
+  return `${names.join(', ')}, ${fallback}`;
+}
+
+export function applyCustomFonts(cfg, rootEl = typeof document !== 'undefined' ? document.documentElement : null, bodyEl = typeof document !== 'undefined' ? document.body : null) {
+  if (!rootEl) return;
+  const uiStack = buildFontStack(cfg?.fontFamily, DEFAULT_UI_FONT_STACK);
+  const monoStack = buildFontStack(cfg?.monoFontFamily, DEFAULT_MONO_FONT_STACK);
+
+  if (uiStack) rootEl.style.setProperty('--font-ui', uiStack);
+  else rootEl.style.removeProperty('--font-ui');
+
+  if (bodyEl) {
+    if (monoStack) bodyEl.style.setProperty('--font-mono', monoStack);
+    else bodyEl.style.removeProperty('--font-mono');
+  }
+}
+
 export function sanitizeConfig(raw) {
   const cfg = raw && typeof raw === 'object' ? raw : {};
   const loc = cfg.locale === 'zh' || cfg.locale === 'en' ? cfg.locale : 'auto';
@@ -176,6 +212,8 @@ export function sanitizeConfig(raw) {
     locale: loc,
     density: cfg.density === 'compact' ? 'compact' : 'regular',
     font: cfg.font === 'sans' ? 'sans' : 'mono',
+    fontFamily: sanitizeFontFamily(cfg.fontFamily),
+    monoFontFamily: sanitizeFontFamily(cfg.monoFontFamily),
     brandIcon,
     themeCycle,
     autoTheme: sanitizeAutoThemeConfig(cfg.autoTheme),
@@ -218,6 +256,8 @@ export async function loadUserConfig() {
             locale: cachedUserConfig.locale,
             density: cachedUserConfig.density,
             font: cachedUserConfig.font,
+            fontFamily: cachedUserConfig.fontFamily,
+            monoFontFamily: cachedUserConfig.monoFontFamily,
             brandIcon: cachedUserConfig.brandIcon,
             themeCycle: cachedUserConfig.themeCycle,
             autoTheme: cachedUserConfig.autoTheme,
@@ -311,67 +351,6 @@ export function saveTrayMode(mode) {
   return clean;
 }
 
-function appearanceBaseSig(baseCfg = cachedUserConfig) {
-  const cfg = baseCfg && typeof baseCfg === 'object' ? baseCfg : cachedUserConfig;
-  const density = cfg.density === 'compact' ? 'compact' : 'regular';
-  const font = cfg.font === 'sans' ? 'sans' : 'mono';
-  const brand = typeof cfg.brandIcon === 'string' && cfg.brandIcon.trim() ? cfg.brandIcon.trim() : 'windows';
-  return `${density}|${font}|${brand}`;
-}
-
-function sanitizeAppearanceOverrides(raw) {
-  const o = raw && typeof raw === 'object' ? raw : {};
-  const out = {};
-  if (o.density === 'compact' || o.density === 'regular') out.density = o.density;
-  if (o.font === 'sans' || o.font === 'mono') out.font = o.font;
-  if (typeof o.brandIcon === 'string' && o.brandIcon.trim()) out.brandIcon = o.brandIcon.trim();
-  return out;
-}
-
-export function loadAppearanceOverrides(baseCfg = cachedUserConfig) {
-  const storage = getStorage();
-  const curBase = appearanceBaseSig(baseCfg);
-  try {
-    const prevBase = storage?.getItem(KEY_APPEARANCE_BASE);
-    if (prevBase && prevBase !== curBase) {
-      storage.removeItem(KEY_APPEARANCE);
-      storage.setItem(KEY_APPEARANCE_BASE, curBase);
-      return {};
-    }
-    if (!prevBase) {
-      storage?.setItem(KEY_APPEARANCE_BASE, curBase);
-    }
-    const raw = storage?.getItem(KEY_APPEARANCE);
-    if (!raw) return {};
-    return sanitizeAppearanceOverrides(JSON.parse(raw));
-  } catch {
-    return {};
-  }
-}
-
-export function saveAppearanceOverrides(patch, baseCfg = cachedUserConfig) {
-  const storage = getStorage();
-  const prev = loadAppearanceOverrides(baseCfg);
-  const next = sanitizeAppearanceOverrides({ ...prev, ...(patch || {}) });
-  try {
-    storage?.setItem(KEY_APPEARANCE, JSON.stringify(next));
-    storage?.setItem(KEY_APPEARANCE_BASE, appearanceBaseSig(baseCfg));
-  } catch {
-    // Ignore storage failures.
-  }
-  return next;
-}
-
-export function resetAppearanceOverrides() {
-  const storage = getStorage();
-  try {
-    storage?.removeItem(KEY_APPEARANCE);
-  } catch {
-    // Ignore storage failures.
-  }
-  return {};
-}
-
 export function broadcastMessage(msg) {
   try {
     syncChannel?.postMessage(msg);
@@ -392,8 +371,6 @@ export function onBroadcastMessage(handler) {
         handler({ type: 'TRAY_PREFS_CHANGED', prefs: loadTrayPrefs() });
       } else if (e.key === 'atri-bar-focus-timer-v1') {
         handler({ type: 'TIMER_STATE_CHANGED' });
-      } else if (e.key === KEY_APPEARANCE) {
-        handler({ type: 'APPEARANCE_CHANGED', overrides: loadAppearanceOverrides() });
       }
     });
   }
