@@ -12,7 +12,7 @@ A floating top bar for Windows 11, built with **Zebar v3**. Works standalone, or
 - **Dual-mode system tray**: Switch between a floating icon grid and an in-bar horizontal drawer by right-clicking the tray button (`⌄`). Middle-click any tray icon to pin up to 4 icons to the bar.
 - **System monitors**: CPU, memory (click `MEM` to toggle `%` and used `GB`), NVIDIA GPU via `nvidia-smi` (auto-hides if unavailable; right-click to pause), battery, network, and weather.
 - **Media controls**: Reads Windows SMTC sessions with playback controls, left-click to focus the source window (when using GlazeWM and a matching window is found), and right-click to cycle between active media sources. Make sure SMTC is enabled in your media player.
-- **Localization & custom apps**: Follows system language (`zh` / `en`) for weekdays, common built-in app names, and some tooltips; supports per-process display name and icon overrides in `user-config.json`.
+- **Localization & custom apps**: Follows system language (`zh` / `en`) for weekdays, common built-in app names, and tooltips; supports per-process display name and icon overrides in `user-config.json`.
 - **Bundled assets**: Inline SVG icons (no Nerd Font required) and locally bundled `zebar@3.3.1` SDK so the bar starts without external CDN requests (weather data still requires network access).
 
 > Note: Currently tested on Windows 11 with a single display at 150% scaling. Other DPI scales and multi-monitor setups have not been tested yet.
@@ -75,7 +75,7 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
 
 | Field | Options | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `locale` | `"auto"` \| `"en"` \| `"zh"` | `"auto"` | Language for weekdays, built-in app names, and some tooltips |
+| `locale` | `"auto"` \| `"en"` \| `"zh"` | `"auto"` | Language for weekdays, built-in app names, and tooltips |
 | `density` | `"regular"` \| `"compact"` | `"regular"` | `regular` (34px island) or `compact` (28px island), independent of `font` |
 | `font` | `"mono"` \| `"sans"` | `"mono"` | Monospace or system sans-serif numerals (both use `tabular-nums`) |
 | `trayMode` | `"popover"` \| `"inline"` | `"popover"` | Floating icon grid or in-bar drawer (also toggleable via right-click) |

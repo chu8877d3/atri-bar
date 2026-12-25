@@ -35,6 +35,11 @@ const {
   getValidMediaSessions,
 } = await import('../media-utils.js');
 
+const { createStrings } = await import('../i18n.js');
+const { formatRate, formatDurationMs, buildSparkPaths, escapeHtml } = await import('../ui-icons.js');
+const { collectWindows, buildDisplayWorkspaces } = await import('../wm-panel.js');
+const { parseNvidiaLine } = await import('../telemetry-panel.js');
+
 const {
   resolveApp,
   resolveKnownAppName,
@@ -261,4 +266,73 @@ test('media-utils rejects generic AUMID false matches and ambiguous browser wind
     ],
   });
   assert.equal(valid.length, 2);
+});
+
+test('i18n returns localized Chinese and English strings', () => {
+  const zh = createStrings('zh');
+  const en = createStrings('en');
+  assert.equal(zh.htmlLang, 'zh-CN');
+  assert.equal(en.htmlLang, 'en');
+  assert.equal(zh.wsEmpty('3'), '工作区 3（空）');
+  assert.equal(en.wsEmpty('3'), 'Workspace 3 (Empty)');
+  assert.match(zh.weatherTip('clear_day', 20), /晴/);
+  assert.match(en.weatherTip('clear_day', 20), /Clear/);
+});
+
+test('ui-icons formatting and sparkline helpers behave cleanly', () => {
+  assert.equal(formatRate(512), '');
+  assert.equal(formatRate(2048), '2.0K');
+  assert.equal(formatRate(1843200), '1.8M');
+  assert.equal(formatDurationMs(95 * 60 * 1000), '1h 35m');
+  assert.equal(escapeHtml('<"a&b">'), '&lt;&quot;a&amp;b&quot;&gt;');
+  const { line, area } = buildSparkPaths([10, 50, 90], 24, 12);
+  assert.ok(line.startsWith('M0.0,'));
+  assert.ok(area.endsWith('Z'));
+});
+
+test('wm-panel buildDisplayWorkspaces inserts virtual neighbors while skipping other monitors', () => {
+  const wm = {
+    currentWorkspaces: [
+      { name: '2', hasFocus: true, isDisplayed: true, children: [] },
+    ],
+    allWorkspaces: [
+      { name: '2', hasFocus: true, isDisplayed: true, children: [] },
+      { name: '3', hasFocus: false, isDisplayed: true, children: [] },
+    ],
+    displayedWorkspace: { name: '2', hasFocus: true, isDisplayed: true, children: [] },
+  };
+  const { displayWorkspaces } = buildDisplayWorkspaces(wm, true);
+  assert.deepEqual(
+    displayWorkspaces.map(w => ({ name: w.name, empty: Boolean(w.isVirtualEmpty) })),
+    [
+      { name: '1', empty: true },
+      { name: '2', empty: false },
+    ],
+  );
+
+  const disabled = buildDisplayWorkspaces(wm, false);
+  assert.deepEqual(disabled.displayWorkspaces.map(w => w.name), ['2']);
+
+  const nested = {
+    type: 'split',
+    children: [
+      { type: 'window', id: 'a' },
+      { type: 'split', children: [{ type: 'window', id: 'b' }] },
+    ],
+  };
+  assert.deepEqual(collectWindows(nested).map(w => w.id), ['a', 'b']);
+});
+
+test('telemetry-panel parseNvidiaLine parses valid CSV and rejects junk', () => {
+  const ok = parseNvidiaLine('24, 3580, 12227, 54, NVIDIA GeForce RTX 5070 Ti');
+  assert.deepEqual(ok, {
+    usage: 24,
+    memUsed: 3580,
+    memTotal: 12227,
+    temp: 54,
+    name: 'NVIDIA GeForce RTX 5070 Ti',
+  });
+  assert.equal(parseNvidiaLine(''), null);
+  assert.equal(parseNvidiaLine('bad,data'), null);
+  assert.equal(parseNvidiaLine('NaN, 1, 2, 3, GPU'), null);
 });

@@ -389,6 +389,7 @@ async function init() {
   applyTheme(themeParam || loadTheme());
   const cfg = await loadUserConfig();
   locale = resolveLocale(cfg.locale);
+  document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
   trayPrefs = loadTrayPrefs();
   bindEvents();
 
