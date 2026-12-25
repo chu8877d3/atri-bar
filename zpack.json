@@ -1,7 +1,7 @@
 {
   "$schema": "https://github.com/glzr-io/zebar/raw/v3.3.1/resources/zpack-schema.json",
   "name": "atri-bar",
-  "version": "3.2.1",
+  "version": "3.3.0",
   "description": "A floating top bar for Windows 11, built with Zebar v3. Optional GlazeWM support.",
   "tags": ["topbar", "glazewm", "windows", "minimal", "themes"],
   "previewImages": [

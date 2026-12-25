@@ -2,13 +2,48 @@ export function svg(body, size = 14, extraClass = '') {
   return `<svg class="svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }
 
-export const ICONS = {
+export const BRAND_ICONS = {
   windows: `<svg class="svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <rect x="2.5" y="2.5" width="8.6" height="8.6" rx="1.6"/>
     <rect x="12.9" y="2.5" width="8.6" height="8.6" rx="1.6"/>
     <rect x="2.5" y="12.9" width="8.6" height="8.6" rx="1.6"/>
     <rect x="12.9" y="12.9" width="8.6" height="8.6" rx="1.6"/>
   </svg>`,
+  sparkle: svg(
+    '<path d="M12 2.5l2.2 6.3L20.5 11l-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2L12 2.5z" fill="currentColor" stroke="none"/><circle cx="18.5" cy="18.5" r="1.6" fill="currentColor" stroke="none"/>',
+    13,
+  ),
+  cat: svg(
+    '<path d="M4.5 11.5V5.5l4.2 3.1a7.4 7.4 0 0 1 6.6 0l4.2-3.1v6c0 4.6-3.3 7.8-7.5 7.8s-7.5-3.2-7.5-7.8z"/><circle cx="9.2" cy="13.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="13.2" r="1.1" fill="currentColor" stroke="none"/><path d="M10.8 15.6l1.2 1 1.2-1"/>',
+    14,
+  ),
+  cherry: svg(
+    '<circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 3.2c1.8 1.6 2.3 3.9 1.2 5.9-1.2-1.1-2.4-1.1-2.4 0-1.1-2-.6-4.3 1.2-5.9z"/><path d="M20.4 9.3c-.9 2.2-3 3.4-5.2 3 .7-1.5.3-2.6-.7-2.3 1.5-1.7 3.9-2 5.9-.7z"/><path d="M17.2 19.1c-2.4.1-4.3-1.4-4.7-3.6 1.6.2 2.5-.6 1.8-1.5 2.1.8 3.3 2.9 2.9 5.1z"/><path d="M6.8 19.1c-.4-2.2.8-4.3 2.9-5.1-.7.9.2 1.7 1.8 1.5-.4 2.2-2.3 3.7-4.7 3.6z"/><path d="M3.6 9.3c2-1.3 4.4-1 5.9.7-1-.3-1.4.8-.7 2.3-2.2.4-4.3-.8-5.2-3z"/>',
+    14,
+  ),
+  terminal: svg(
+    '<rect x="2.5" y="4" width="19" height="16" rx="3.2"/><polyline points="6.5 9.5 10 12 6.5 14.5"/><line x1="12.2" y1="15" x2="17" y2="15"/>',
+    13,
+  ),
+  prism: svg(
+    '<polygon points="12 2.8 20.5 12 12 21.2 3.5 12 12 2.8"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>',
+    13,
+  ),
+};
+
+export function renderBrandIcon(brandIcon = 'windows') {
+  const raw = String(brandIcon ?? '').trim();
+  const key = raw.toLowerCase();
+  if (BRAND_ICONS[key]) return BRAND_ICONS[key];
+  if (raw) {
+    const glyph = Array.from(raw).slice(0, 2).join('');
+    return `<span class="brand-glyph" aria-hidden="true">${escapeHtml(glyph)}</span>`;
+  }
+  return BRAND_ICONS.windows;
+}
+
+export const ICONS = {
+  windows: BRAND_ICONS.windows,
   chevronDown: svg('<polyline points="6 9 12 15 18 9"/>', 12, 'tray-chevron'),
   chevronLeft: svg('<polyline points="15 6 9 12 15 18"/>', 12, 'tray-chevron'),
   splitH: svg(
@@ -90,10 +125,13 @@ export function wifiIcon(strength) {
   return svg(arc3 + arc2 + arc1 + dot, 13);
 }
 
-export function batteryIcon(percent, isCharging, themeId = 'cloud') {
+export function batteryIcon(percent, isCharging, darkTheme = false) {
   const pct = Math.max(0, Math.min(100, Number.isFinite(percent) ? percent : 0));
   const fillW = Math.round((pct / 100) * 14 * 10) / 10;
-  const boltColor = themeId === 'midnight' ? '#121820' : '#ffffff';
+  const isDark = typeof darkTheme === 'boolean'
+    ? darkTheme
+    : darkTheme === 'midnight' || darkTheme === 'twilight' || darkTheme === 'obsidian';
+  const boltColor = isDark ? '#121820' : '#ffffff';
   const bolt = isCharging
     ? `<polyline points="11.4 7.4 8.9 12 11.8 12 9.5 16.6" stroke="${boltColor}" stroke-width="2" fill="none"/>`
     : '';

@@ -36,9 +36,9 @@ const {
 } = await import('../media-utils.js');
 
 const { createStrings } = await import('../i18n.js');
-const { formatRate, formatDurationMs, buildSparkPaths, escapeHtml } = await import('../ui-icons.js');
+const { formatRate, formatDurationMs, buildSparkPaths, escapeHtml, renderBrandIcon } = await import('../ui-icons.js');
 const { collectWindows, buildDisplayWorkspaces } = await import('../wm-panel.js');
-const { parseNvidiaLine } = await import('../telemetry-panel.js');
+const { parseNvidiaLine, formatKeyboardLayout } = await import('../telemetry-panel.js');
 
 const {
   resolveApp,
@@ -48,9 +48,12 @@ const {
 } = await import('../app-registry.js');
 
 const {
+  THEMES,
   DEFAULT_CONFIG,
   sanitizeConfig,
   buildWeatherProviderConfig,
+  isDarkTheme,
+  getThemeCycle,
   loadUserConfig,
   loadTrayMode,
   saveTrayMode,
@@ -356,4 +359,36 @@ test('weather config passthrough validates coordinates and respects enabled flag
   assert.deepEqual(partial.weather, { enabled: true, latitude: null, longitude: null });
   const oob = sanitizeConfig({ weather: { latitude: 95, longitude: 120 } });
   assert.deepEqual(oob.weather, { enabled: true, latitude: null, longitude: null });
+});
+
+test('themes, brandIcon, autoTheme, modules, and keyboard layout behave cleanly', () => {
+  assert.equal(THEMES.length, 6);
+  assert.equal(isDarkTheme('cloud'), false);
+  assert.equal(isDarkTheme('twilight'), true);
+  assert.equal(isDarkTheme('obsidian'), true);
+
+  assert.deepEqual(getThemeCycle(['sakura', 'twilight', 'invalid', 'sakura']), ['sakura', 'twilight']);
+  assert.equal(getThemeCycle([]).length, 6);
+
+  assert.ok(renderBrandIcon('cat').includes('<svg'));
+  assert.ok(renderBrandIcon('sparkle').includes('<svg'));
+  assert.equal(renderBrandIcon('<script>'), '<span class="brand-glyph" aria-hidden="true">&lt;s</span>');
+  assert.equal(renderBrandIcon('猫'), '<span class="brand-glyph" aria-hidden="true">猫</span>');
+
+  const cfg = sanitizeConfig({
+    brandIcon: 'prism',
+    themeCycle: ['cloud', 'obsidian'],
+    autoTheme: { enabled: true, light: 'sakura', dark: 'twilight' },
+    modules: { weather: false, keyboard: true },
+  });
+  assert.equal(cfg.brandIcon, 'prism');
+  assert.deepEqual(cfg.themeCycle, ['cloud', 'obsidian']);
+  assert.deepEqual(cfg.autoTheme, { enabled: true, light: 'sakura', dark: 'twilight' });
+  assert.equal(cfg.modules.weather, false);
+  assert.equal(cfg.modules.keyboard, true);
+  assert.equal(cfg.modules.cpu, true);
+
+  assert.deepEqual(formatKeyboardLayout('en-US\u0000\u0000'), { full: 'en-US', badge: 'EN' });
+  assert.deepEqual(formatKeyboardLayout('zh-CN'), { full: 'zh-CN', badge: 'ZH' });
+  assert.deepEqual(formatKeyboardLayout(''), { full: '', badge: '' });
 });

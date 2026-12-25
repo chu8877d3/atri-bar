@@ -108,52 +108,61 @@ export function createWmPanel(deps) {
       }
     }
 
-    const { activeWs, displayWorkspaces } = buildDisplayWorkspaces(wm, deps.getUserConfig().showAdjacentWorkspaces);
+    const cfg = deps.getUserConfig();
+    const modules = cfg.modules ?? {};
+    const { activeWs, displayWorkspaces } = buildDisplayWorkspaces(wm, cfg.showAdjacentWorkspaces);
 
-    const wsMeta = displayWorkspaces.map(ws => {
-      const wins = ws.isVirtualEmpty ? [] : collectWindows(ws).filter(w => !closedWindowIds.has(w.id));
-      const seenIconKeys = new Set();
-      const uniqueApps = [];
-      for (const w of wins) {
-        const app = resolveApp(w);
-        const iconSig = app.iconKind === 'vector' ? `v:${app.iconType}` : `m:${app.monogram}`;
-        if (!seenIconKeys.has(iconSig)) {
-          seenIconKeys.add(iconSig);
-          uniqueApps.push({ app, iconSig });
+    if (modules.workspaces === false) {
+      wsEl.innerHTML = '';
+      wsEl.dataset.sig = '';
+      wsEl.classList.add('hidden');
+    } else {
+      wsEl.classList.remove('hidden');
+      const wsMeta = displayWorkspaces.map(ws => {
+        const wins = ws.isVirtualEmpty ? [] : collectWindows(ws).filter(w => !closedWindowIds.has(w.id));
+        const seenIconKeys = new Set();
+        const uniqueApps = [];
+        for (const w of wins) {
+          const app = resolveApp(w);
+          const iconSig = app.iconKind === 'vector' ? `v:${app.iconType}` : `m:${app.monogram}`;
+          if (!seenIconKeys.has(iconSig)) {
+            seenIconKeys.add(iconSig);
+            uniqueApps.push({ app, iconSig });
+          }
         }
+        const appNames = wins.map(w => resolveApp(w).name);
+        return { ws, wins, uniqueApps, appNames };
+      });
+
+      const wsSig = `${strings.locale}|${wsMeta
+        .map(
+          ({ ws, wins, uniqueApps, appNames }) =>
+            `${ws.name}:${ws.displayName ?? ''}:${ws.hasFocus ? 1 : 0}:${ws.isDisplayed ? 1 : 0}:${ws.isVirtualEmpty ? 1 : 0}:${wins.length}:${uniqueApps.map(u => u.iconSig).join(',')}:${appNames.join(',')}`,
+        )
+        .join('|')}`;
+
+      if (wsEl.dataset.sig !== wsSig) {
+        wsEl.dataset.sig = wsSig;
+        wsEl.innerHTML = wsMeta
+          .map(({ ws, uniqueApps, appNames }) => {
+            const classes = ['workspace'];
+            if (ws.hasFocus) classes.push('focused');
+            if (ws.isDisplayed) classes.push('displayed');
+            if (ws.isVirtualEmpty) classes.push('empty');
+            const label = escapeHtml(ws.displayName ?? ws.name);
+            const nameAttr = escapeHtml(ws.name);
+            const visibleApps = uniqueApps.slice(0, 2);
+            const extraCount = Math.max(0, uniqueApps.length - 2);
+            const iconsHtml =
+              visibleApps.length > 0
+                ? `<span class="ws-icons">${visibleApps.map(u => renderAppIconSvg(u.app, 10)).join('')}${extraCount > 0 ? `<span class="ws-more">+${extraCount}</span>` : ''}</span>`
+                : '';
+            const namesTip = appNames.filter(Boolean).join(', ');
+            const tip = ws.isVirtualEmpty ? strings.wsEmpty(ws.name) : strings.wsOccupied(ws.name, namesTip);
+            return `<button type="button" class="${classes.join(' ')}" data-ws="${nameAttr}" title="${escapeHtml(tip)}"><span>${label}</span>${iconsHtml}</button>`;
+          })
+          .join('');
       }
-      const appNames = wins.map(w => resolveApp(w).name);
-      return { ws, wins, uniqueApps, appNames };
-    });
-
-    const wsSig = `${strings.locale}|${wsMeta
-      .map(
-        ({ ws, wins, uniqueApps, appNames }) =>
-          `${ws.name}:${ws.displayName ?? ''}:${ws.hasFocus ? 1 : 0}:${ws.isDisplayed ? 1 : 0}:${ws.isVirtualEmpty ? 1 : 0}:${wins.length}:${uniqueApps.map(u => u.iconSig).join(',')}:${appNames.join(',')}`,
-      )
-      .join('|')}`;
-
-    if (wsEl.dataset.sig !== wsSig) {
-      wsEl.dataset.sig = wsSig;
-      wsEl.innerHTML = wsMeta
-        .map(({ ws, uniqueApps, appNames }) => {
-          const classes = ['workspace'];
-          if (ws.hasFocus) classes.push('focused');
-          if (ws.isDisplayed) classes.push('displayed');
-          if (ws.isVirtualEmpty) classes.push('empty');
-          const label = escapeHtml(ws.displayName ?? ws.name);
-          const nameAttr = escapeHtml(ws.name);
-          const visibleApps = uniqueApps.slice(0, 2);
-          const extraCount = Math.max(0, uniqueApps.length - 2);
-          const iconsHtml =
-            visibleApps.length > 0
-              ? `<span class="ws-icons">${visibleApps.map(u => renderAppIconSvg(u.app, 10)).join('')}${extraCount > 0 ? `<span class="ws-more">+${extraCount}</span>` : ''}</span>`
-              : '';
-          const namesTip = appNames.filter(Boolean).join(', ');
-          const tip = ws.isVirtualEmpty ? strings.wsEmpty(ws.name) : strings.wsOccupied(ws.name, namesTip);
-          return `<button type="button" class="${classes.join(' ')}" data-ws="${nameAttr}" title="${escapeHtml(tip)}"><span>${label}</span>${iconsHtml}</button>`;
-        })
-        .join('');
     }
 
     const modeSig = (wm.bindingModes ?? []).map(m => `${m.name}:${m.displayName ?? ''}`).join('|');
@@ -194,7 +203,7 @@ export function createWmPanel(deps) {
 
     windowById = new Map(activeWindows.map(w => [w.id, w]));
 
-    if (activeWindows.length === 0) {
+    if (modules.windowList === false || activeWindows.length === 0) {
       listEl.dataset.sig = '';
       listEl.innerHTML = '';
       divWin.classList.add('hidden');

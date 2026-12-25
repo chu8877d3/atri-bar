@@ -178,6 +178,19 @@ body[data-density='compact'] .win-btn .svg-icon {
   transform: scale(0.92);
 }
 
+.brand-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+body[data-density='compact'] .brand-glyph {
+  font-size: 11px;
+}
+
 .theme-toast {
   position: absolute;
   left: 34px;

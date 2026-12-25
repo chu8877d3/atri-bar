@@ -34,6 +34,16 @@ export function parseNvidiaLine(rawLine) {
   return { usage, memUsed, memTotal, temp, name };
 }
 
+export function formatKeyboardLayout(rawLayout) {
+  const clean = String(rawLayout ?? '')
+    .replace(/\u0000/g, '')
+    .trim();
+  if (!clean) return { full: '', badge: '' };
+  const primary = clean.split(/[-_]/)[0].toUpperCase();
+  const badge = primary.length >= 2 && primary.length <= 4 ? primary : clean.slice(0, 3).toUpperCase();
+  return { full: clean, badge };
+}
+
 export function createTelemetryPanel(deps) {
   let showGpuDetail = deps.loadStorage(GPU_DETAIL_STORAGE_KEY, '0') === '1';
   let gpuPaused = deps.loadStorage(GPU_PAUSED_STORAGE_KEY, '0') === '1';
@@ -60,10 +70,14 @@ export function createTelemetryPanel(deps) {
     }
   }
 
+  function isModuleEnabled(key) {
+    return deps.getUserConfig().modules?.[key] !== false;
+  }
+
   function renderAudio(output) {
     const el = document.getElementById('mod-audio');
     const dev = output?.audio?.defaultPlaybackDevice;
-    if (!dev || !Number.isFinite(dev.volume)) {
+    if (!isModuleEnabled('audio') || !dev || !Number.isFinite(dev.volume)) {
       el.dataset.sig = '';
       el.classList.add('hidden');
       return;
@@ -94,7 +108,7 @@ export function createTelemetryPanel(deps) {
   function renderNetwork(output) {
     const el = document.getElementById('mod-network');
     const net = output?.network;
-    if (!net) {
+    if (!isModuleEnabled('network') || !net) {
       el.dataset.sig = '';
       el.classList.add('hidden');
       return;
@@ -153,7 +167,7 @@ export function createTelemetryPanel(deps) {
   function renderMemory(output) {
     const el = document.getElementById('mod-memory');
     const mem = output?.memory;
-    if (!mem || !Number.isFinite(mem.usage)) {
+    if (!isModuleEnabled('memory') || !mem || !Number.isFinite(mem.usage)) {
       el.dataset.sig = '';
       el.classList.add('hidden');
       return;
@@ -191,7 +205,7 @@ export function createTelemetryPanel(deps) {
   function renderCpu(output, recordHistory = true) {
     const el = document.getElementById('mod-cpu');
     const cpu = output?.cpu;
-    if (!cpu || !Number.isFinite(cpu.usage)) {
+    if (!isModuleEnabled('cpu') || !cpu || !Number.isFinite(cpu.usage)) {
       el.classList.add('hidden');
       return;
     }
@@ -235,7 +249,7 @@ export function createTelemetryPanel(deps) {
 
   function renderGpu(gpu, recordHistory = true) {
     const el = document.getElementById('mod-gpu');
-    if (!gpu || !Number.isFinite(gpu.usage)) {
+    if (!isModuleEnabled('gpu') || !gpu || !Number.isFinite(gpu.usage)) {
       el.classList.add('hidden');
       return;
     }
@@ -400,6 +414,10 @@ export function createTelemetryPanel(deps) {
   }
 
   function startGpuMonitor() {
+    if (!isModuleEnabled('gpu')) {
+      clearGpuDisplay();
+      return;
+    }
     if (gpuDisabled) return;
     if (gpuPaused) {
       if (lastGpuData) renderGpu(lastGpuData, false);
@@ -412,7 +430,7 @@ export function createTelemetryPanel(deps) {
   function renderBattery(output) {
     const el = document.getElementById('mod-battery');
     const bat = output?.battery;
-    if (!bat || !Number.isFinite(bat.chargePercent)) {
+    if (!isModuleEnabled('battery') || !bat || !Number.isFinite(bat.chargePercent)) {
       el.dataset.sig = '';
       el.classList.add('hidden');
       return;
@@ -456,7 +474,7 @@ export function createTelemetryPanel(deps) {
   function renderWeather(output) {
     const el = document.getElementById('mod-weather');
     const weather = output?.weather;
-    if (!weather || !Number.isFinite(weather.celsiusTemp)) {
+    if (!isModuleEnabled('weather') || !weather || !Number.isFinite(weather.celsiusTemp)) {
       el.dataset.sig = '';
       el.classList.add('hidden');
       return;
@@ -473,6 +491,30 @@ export function createTelemetryPanel(deps) {
     el.innerHTML = `${getWeatherIcon(weather.status)}<span class="weather-temp">${temp}°C</span>`;
   }
 
+  function renderKeyboard(output) {
+    const el = document.getElementById('mod-keyboard');
+    if (!el) return;
+    const rawLayout = output?.keyboard?.layout;
+    if (!isModuleEnabled('keyboard') || !rawLayout) {
+      el.dataset.sig = '';
+      el.classList.add('hidden');
+      return;
+    }
+    const { full, badge } = formatKeyboardLayout(rawLayout);
+    if (!badge) {
+      el.dataset.sig = '';
+      el.classList.add('hidden');
+      return;
+    }
+    const strings = deps.getStrings();
+    const sig = `${strings.locale}|${full}`;
+    if (el.dataset.sig === sig) return;
+    el.dataset.sig = sig;
+    el.className = 'module';
+    el.title = strings.keyboardTip(full);
+    el.innerHTML = `<span class="hud-tag">${escapeHtml(badge)}</span>`;
+  }
+
   function render(output) {
     renderAudio(output);
     renderNetwork(output);
@@ -482,6 +524,7 @@ export function createTelemetryPanel(deps) {
     renderCpu(output, shouldRecord);
     renderBattery(output);
     renderWeather(output);
+    renderKeyboard(output);
   }
 
   function renderPreview(previewOutput) {

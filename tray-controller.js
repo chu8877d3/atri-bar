@@ -81,6 +81,12 @@ export function createTrayController(deps) {
     const pinnedEl = document.getElementById('tray-pinned');
     const inlineEl = document.getElementById('tray-inline');
     const toggleBtn = document.getElementById('btn-tray-toggle');
+    if (deps.getUserConfig().modules?.systray === false) {
+      wrap.classList.add('hidden');
+      trayItemById.clear();
+      lastTrayCount = 0;
+      return;
+    }
     const rawIcons = output?.systray?.icons ?? [];
 
     if (rawIcons.length === 0) {

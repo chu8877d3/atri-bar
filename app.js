@@ -5,7 +5,9 @@ import { createTelemetryPanel } from './telemetry-panel.js';
 import {
   THEMES,
   buildWeatherProviderConfig,
+  getThemeCycle,
   getUserConfig,
+  isDarkTheme,
   loadTheme,
   loadTrayMode,
   loadTrayPrefs,
@@ -15,7 +17,7 @@ import {
   saveTheme,
 } from './tray-core.js';
 import { createTrayController } from './tray-controller.js';
-import { ICONS } from './ui-icons.js';
+import { renderBrandIcon } from './ui-icons.js';
 import { createWmPanel } from './wm-panel.js';
 
 const CLOCK_SEC_STORAGE_KEY = 'minimal-tonal-bar-clock-seconds';
@@ -114,10 +116,46 @@ function applyTheme(themeId, notify = false, persist = true) {
   if (notify) showToast(valid.label);
 }
 
-function cycleTheme() {
-  const idx = THEMES.findIndex(t => t.id === currentTheme);
-  const next = THEMES[(idx + 1) % THEMES.length];
-  applyTheme(next.id, true, true);
+function cycleTheme(step = 1) {
+  const list = getThemeCycle(userConfig.themeCycle);
+  const idx = list.indexOf(currentTheme);
+  const nextIdx = idx >= 0 ? (idx + step + list.length) % list.length : 0;
+  applyTheme(list[nextIdx], true, true);
+}
+
+function toggleDayNightTheme() {
+  const lightId = userConfig.autoTheme?.light || 'cloud';
+  const darkId = userConfig.autoTheme?.dark || 'midnight';
+  const target = isDarkTheme(currentTheme) ? lightId : darkId;
+  applyTheme(target, true, true);
+}
+
+function applyBrandIcon(brandIcon) {
+  const themeBtn = document.getElementById('btn-theme');
+  if (themeBtn) {
+    themeBtn.innerHTML = renderBrandIcon(brandIcon);
+  }
+}
+
+function applyCenterVisibility() {
+  const modules = userConfig.modules ?? {};
+  const clockBtn = document.getElementById('btn-clock');
+  const centerIsland = document.getElementById('island-center');
+  if (clockBtn) clockBtn.classList.toggle('hidden', modules.clock === false);
+  if (centerIsland) {
+    centerIsland.classList.toggle('hidden', modules.media === false && modules.clock === false);
+  }
+}
+
+function setupAutoTheme() {
+  if (!userConfig.autoTheme?.enabled || typeof window.matchMedia !== 'function') return;
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const sync = isDark => {
+    const target = isDark ? userConfig.autoTheme.dark : userConfig.autoTheme.light;
+    applyTheme(target, false, true);
+  };
+  sync(mq.matches);
+  mq.addEventListener?.('change', e => sync(e.matches));
 }
 
 function updateClock() {
@@ -154,8 +192,20 @@ function renderAll(output) {
 
 function bindEvents() {
   const themeBtn = document.getElementById('btn-theme');
-  themeBtn.innerHTML = ICONS.windows;
-  themeBtn.addEventListener('click', cycleTheme);
+  applyBrandIcon(userConfig.brandIcon);
+  themeBtn.addEventListener('click', () => cycleTheme(1));
+  themeBtn.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    toggleDayNightTheme();
+  });
+  themeBtn.addEventListener(
+    'wheel',
+    e => {
+      e.preventDefault();
+      cycleTheme(e.deltaY > 0 ? 1 : -1);
+    },
+    { passive: false },
+  );
 
   document.getElementById('btn-clock').addEventListener('click', () => {
     showSeconds = !showSeconds;
@@ -276,6 +326,7 @@ async function init() {
   const fontParam = params.get('font');
   const trayParam = params.get('tray');
   const localeParam = params.get('locale');
+  const brandParam = params.get('brand');
 
   const autoCompact = window.innerHeight > 0 && window.innerHeight <= 48 ? 'compact' : userConfig.density;
   applyLocale(resolveLocale(localeParam || userConfig.locale));
@@ -287,6 +338,11 @@ async function init() {
   const resolvedDensity =
     densityParam || (window.innerHeight > 0 && window.innerHeight <= 48 ? 'compact' : userConfig.density);
   applyAppearance(resolvedDensity, fontParam || userConfig.font);
+  applyBrandIcon(brandParam || userConfig.brandIcon);
+  applyCenterVisibility();
+  if (!themeParam) {
+    setupAutoTheme();
+  }
   trayController.configure({
     mode: trayParam === 'inline' || trayParam === 'popover' ? trayParam : loadTrayMode(userConfig.trayMode),
     prefs: loadTrayPrefs(),
@@ -295,6 +351,7 @@ async function init() {
 
   await loadUserAppOverrides(userConfig.apps);
   bindEvents();
+  if (brandParam) applyBrandIcon(brandParam);
   updateClock();
   setInterval(updateClock, 1000);
   requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
@@ -320,19 +377,22 @@ async function init() {
     if (lastOutput) wmPanel.render(lastOutput);
   });
 
-  const providerConfigs = {
-    network: { type: 'network', refreshInterval: 2000 },
-    glazewm: { type: 'glazewm' },
-    systray: { type: 'systray' },
-    cpu: { type: 'cpu', refreshInterval: 2000 },
-    battery: { type: 'battery', refreshInterval: 15000 },
-    memory: { type: 'memory', refreshInterval: 3000 },
-    audio: { type: 'audio' },
-    media: { type: 'media' },
-  };
-  const weatherCfg = buildWeatherProviderConfig(userConfig.weather);
-  if (weatherCfg) {
-    providerConfigs.weather = weatherCfg;
+  const mods = userConfig.modules ?? {};
+  const providerConfigs = {};
+  if (mods.network !== false) providerConfigs.network = { type: 'network', refreshInterval: 2000 };
+  if (mods.workspaces !== false || mods.windowList !== false || mods.media !== false) {
+    providerConfigs.glazewm = { type: 'glazewm' };
+  }
+  if (mods.systray !== false) providerConfigs.systray = { type: 'systray' };
+  if (mods.cpu !== false) providerConfigs.cpu = { type: 'cpu', refreshInterval: 2000 };
+  if (mods.battery !== false || mods.gpu !== false) providerConfigs.battery = { type: 'battery', refreshInterval: 15000 };
+  if (mods.memory !== false) providerConfigs.memory = { type: 'memory', refreshInterval: 3000 };
+  if (mods.audio !== false) providerConfigs.audio = { type: 'audio' };
+  if (mods.media !== false) providerConfigs.media = { type: 'media' };
+  if (mods.keyboard === true) providerConfigs.keyboard = { type: 'keyboard' };
+  if (mods.weather !== false) {
+    const weatherCfg = buildWeatherProviderConfig(userConfig.weather);
+    if (weatherCfg) providerConfigs.weather = weatherCfg;
   }
 
   const providers = zebar.createProviderGroup(providerConfigs);
@@ -341,7 +401,7 @@ async function init() {
   renderAll(providers.outputMap);
   telemetryPanel.startGpuMonitor();
 
-  if (trayController.getMode() === 'popover') {
+  if (mods.systray !== false && trayController.getMode() === 'popover') {
     setTimeout(() => trayController.prewarm(false), 1200);
   }
 }
