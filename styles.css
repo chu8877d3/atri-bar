@@ -262,6 +262,14 @@ body[data-density='compact'] .workspace {
   color: var(--text-soft);
 }
 
+.workspace.empty {
+  opacity: 0.48;
+}
+
+.workspace.empty:hover {
+  opacity: 1;
+}
+
 .workspace.focused {
   min-width: 28px;
   padding: 0 8px;

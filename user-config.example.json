@@ -6,6 +6,7 @@
   "trayShowCount": false,
   "trayHideSystemIcons": false,
   "memoryDisplay": "pct",
+  "showAdjacentWorkspaces": true,
   "gpuBatteryPollSec": 15,
   "apps": {}
 }
