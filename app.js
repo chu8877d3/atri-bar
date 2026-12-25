@@ -4,6 +4,7 @@ import {
   loadUserAppOverrides,
   renderAppIconSvg,
   resolveApp,
+  resolveKnownAppName,
   setAppLocale,
 } from './app-registry.js';
 import {
@@ -719,7 +720,7 @@ function resolveMediaSourceName(session, matchedWin) {
   }
   const hints = extractSessionProcHints(session?.sessionId);
   if (hints.length > 0) {
-    return resolveApp({ processName: hints[0] }).name;
+    return resolveKnownAppName(hints);
   }
   return '';
 }
@@ -1638,8 +1639,20 @@ function getPreviewOutput() {
       ],
     },
     media: {
-      currentSession: null,
-      allSessions: [],
+      currentSession: {
+        sessionId: 'cloudmusic.exe',
+        title: 'Métropole',
+        artist: 'Anomalie',
+        isPlaying: true,
+      },
+      allSessions: [
+        {
+          sessionId: 'cloudmusic.exe',
+          title: 'Métropole',
+          artist: 'Anomalie',
+          isPlaying: true,
+        },
+      ],
     },
     audio: {
       defaultPlaybackDevice: {

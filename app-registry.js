@@ -423,6 +423,29 @@ export function resolveApp(win) {
   };
 }
 
+// Read-only lookup for SMTC AUMID/process hints without triggering exe metadata probes.
+export function resolveKnownAppName(candidates) {
+  const list = Array.isArray(candidates) ? candidates : [candidates];
+  for (const raw of list) {
+    const norm = normalizeProcessName(raw);
+    const key = norm.toLowerCase();
+    if (!key) continue;
+    const override = userOverrides.get(key);
+    const builtin = procIndex.get(key) ?? null;
+    if (override || builtin) {
+      const builtinName = activeLocale === 'zh' ? (builtin?.nameZh ?? builtin?.name) : builtin?.name;
+      return override?.name ?? builtinName ?? prettifyProcessName(norm);
+    }
+    const cached = exeMetaCache.get(key);
+    if (cached?.name) return cached.name;
+  }
+  for (const raw of list) {
+    const norm = normalizeProcessName(raw);
+    if (norm) return prettifyProcessName(norm);
+  }
+  return '';
+}
+
 export function renderAppIconSvg(appSpec, size = 13) {
   if (appSpec.iconKind === 'vector' && APP_ICON_BODIES[appSpec.iconType]) {
     const body = APP_ICON_BODIES[appSpec.iconType];
