@@ -75,7 +75,8 @@ export function createStrings(locale) {
       ? '左键切换主题 · 滚轮前后翻切 · 右键昼夜互切'
       : 'Click to cycle themes · Scroll prev/next · Right-click light/dark',
     themeButtonAria: isZh ? '切换主题' : 'Switch theme',
-    clockTitle: isZh ? '点击切换秒数显示' : 'Click to toggle seconds',
+    clockTitle: isZh ? '左键日历与计时 · 右键开关秒数' : 'Left-click calendar & timer · Right-click toggle seconds',
+    timerDoneToast: isZh ? '专注计时完成' : 'Focus complete',
     wsEmpty: name => (isZh ? `工作区 ${name}（空）` : `Workspace ${name} (Empty)`),
     wsOccupied: (name, names) =>
       isZh

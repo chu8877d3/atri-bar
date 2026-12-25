@@ -3,15 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>System Tray</title>
+    <title>atri-bar Popover</title>
     <link rel="stylesheet" href="./theme-tokens.css" />
     <link rel="stylesheet" href="./tray-popover.css" />
   </head>
-  <body data-theme="cloud">
+  <body data-theme="cloud" data-font="mono">
     <div class="backdrop" id="backdrop">
-      <div class="popover-card" id="popover-card" role="dialog" aria-label="System tray">
-        <div class="tray-grid" id="tray-grid"></div>
-        <div class="empty-state hidden" id="empty-state">暂无托盘图标</div>
+      <div class="popover-card" id="popover-card" role="dialog" aria-label="Popover">
+        <div class="panel-view" id="panel-tray">
+          <div class="tray-grid" id="tray-grid"></div>
+          <div class="empty-state hidden" id="empty-state">暂无托盘图标</div>
+        </div>
+        <div class="panel-view hidden" id="panel-calendar"></div>
       </div>
     </div>
 

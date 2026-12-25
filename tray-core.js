@@ -327,6 +327,8 @@ export function onBroadcastMessage(handler) {
         handler({ type: 'THEME_CHANGED', theme: loadTheme() });
       } else if (e.key === KEY_TRAY_PREFS) {
         handler({ type: 'TRAY_PREFS_CHANGED', prefs: loadTrayPrefs() });
+      } else if (e.key === 'atri-bar-focus-timer-v1') {
+        handler({ type: 'TIMER_STATE_CHANGED' });
       }
     });
   }
