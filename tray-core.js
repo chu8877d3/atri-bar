@@ -30,8 +30,21 @@ export const DEFAULT_CONFIG = {
   memoryDisplay: 'pct',
   showAdjacentWorkspaces: true,
   gpuBatteryPollSec: 15,
+  weather: {
+    enabled: true,
+    latitude: null,
+    longitude: null,
+  },
   apps: {},
 };
+
+function cloneDefaultConfig() {
+  return {
+    ...DEFAULT_CONFIG,
+    weather: { ...DEFAULT_CONFIG.weather },
+    apps: {},
+  };
+}
 
 let cachedUserConfig = loadCachedUiConfig();
 
@@ -55,12 +68,35 @@ function getStorage() {
 function loadCachedUiConfig() {
   try {
     const raw = getStorage()?.getItem(KEY_UI_CACHE);
-    if (!raw) return { ...DEFAULT_CONFIG };
+    if (!raw) return cloneDefaultConfig();
     const parsed = JSON.parse(raw);
     return sanitizeConfig(parsed);
   } catch {
-    return { ...DEFAULT_CONFIG };
+    return cloneDefaultConfig();
   }
+}
+
+function sanitizeWeatherConfig(raw) {
+  const w = raw && typeof raw === 'object' ? raw : {};
+  const enabled = w.enabled !== false;
+  const latOk = typeof w.latitude === 'number' && Number.isFinite(w.latitude) && w.latitude >= -90 && w.latitude <= 90;
+  const lonOk = typeof w.longitude === 'number' && Number.isFinite(w.longitude) && w.longitude >= -180 && w.longitude <= 180;
+  return {
+    enabled,
+    latitude: latOk && lonOk ? w.latitude : null,
+    longitude: latOk && lonOk ? w.longitude : null,
+  };
+}
+
+export function buildWeatherProviderConfig(weatherCfg, refreshInterval = 1800000) {
+  const clean = sanitizeWeatherConfig(weatherCfg);
+  if (!clean.enabled) return null;
+  const cfg = { type: 'weather', refreshInterval };
+  if (clean.latitude !== null && clean.longitude !== null) {
+    cfg.latitude = clean.latitude;
+    cfg.longitude = clean.longitude;
+  }
+  return cfg;
 }
 
 export function sanitizeConfig(raw) {
@@ -79,6 +115,7 @@ export function sanitizeConfig(raw) {
       Number.isFinite(cfg.gpuBatteryPollSec) && cfg.gpuBatteryPollSec >= 3
         ? Math.min(120, Math.round(cfg.gpuBatteryPollSec))
         : 15,
+    weather: sanitizeWeatherConfig(cfg.weather),
     apps: cfg.apps && typeof cfg.apps === 'object' ? cfg.apps : {},
   };
 }
@@ -112,6 +149,7 @@ export async function loadUserConfig() {
             memoryDisplay: cachedUserConfig.memoryDisplay,
             showAdjacentWorkspaces: cachedUserConfig.showAdjacentWorkspaces,
             gpuBatteryPollSec: cachedUserConfig.gpuBatteryPollSec,
+            weather: cachedUserConfig.weather,
           }),
         );
       } catch {
@@ -120,7 +158,7 @@ export async function loadUserConfig() {
       return cachedUserConfig;
     }
     if (res.status === 404) {
-      cachedUserConfig = { ...DEFAULT_CONFIG };
+      cachedUserConfig = cloneDefaultConfig();
       try {
         storage?.removeItem(KEY_UI_CACHE);
       } catch {
@@ -130,7 +168,7 @@ export async function loadUserConfig() {
     }
   } catch {
     // Missing or unreadable optional config file; reset to defaults rather than keeping stale cache.
-    cachedUserConfig = { ...DEFAULT_CONFIG };
+    cachedUserConfig = cloneDefaultConfig();
     try {
       storage?.removeItem(KEY_UI_CACHE);
     } catch {

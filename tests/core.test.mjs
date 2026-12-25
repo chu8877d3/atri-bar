@@ -50,6 +50,7 @@ const {
 const {
   DEFAULT_CONFIG,
   sanitizeConfig,
+  buildWeatherProviderConfig,
   loadUserConfig,
   loadTrayMode,
   saveTrayMode,
@@ -335,4 +336,20 @@ test('telemetry-panel parseNvidiaLine parses valid CSV and rejects junk', () => 
   assert.equal(parseNvidiaLine(''), null);
   assert.equal(parseNvidiaLine('bad,data'), null);
   assert.equal(parseNvidiaLine('NaN, 1, 2, 3, GPU'), null);
+});
+
+test('weather config passthrough validates coordinates and respects enabled flag', () => {
+  assert.equal(buildWeatherProviderConfig({ enabled: false, latitude: 31.2, longitude: 121.5 }), null);
+
+  const auto = buildWeatherProviderConfig({ enabled: true, latitude: null, longitude: null });
+  assert.deepEqual(auto, { type: 'weather', refreshInterval: 1800000 });
+
+  const fixed = buildWeatherProviderConfig({ enabled: true, latitude: 31.23, longitude: 121.47 });
+  assert.deepEqual(fixed, { type: 'weather', refreshInterval: 1800000, latitude: 31.23, longitude: 121.47 });
+
+  // Partial or out-of-range coordinates fall back to auto geolocation cleanly.
+  const partial = sanitizeConfig({ weather: { latitude: 31.23 } });
+  assert.deepEqual(partial.weather, { enabled: true, latitude: null, longitude: null });
+  const oob = sanitizeConfig({ weather: { latitude: 95, longitude: 120 } });
+  assert.deepEqual(oob.weather, { enabled: true, latitude: null, longitude: null });
 });

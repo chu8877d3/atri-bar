@@ -64,6 +64,11 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
   "memoryDisplay": "pct",
   "showAdjacentWorkspaces": true,
   "gpuBatteryPollSec": 15,
+  "weather": {
+    "enabled": true,
+    "latitude": null,
+    "longitude": null
+  },
   "apps": {}
 }
 ```
@@ -77,6 +82,7 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 - `memoryDisplay`：内存默认显示 `"pct"`（百分比）或 `"gb"`（已用 GB），点击顶栏 `MEM` 也可切换。
 - `showAdjacentWorkspaces`：是否在当前数字工作区左右显示紧邻的空工作区（默认 `true`）。
 - `gpuBatteryPollSec`：离电状态下 `nvidia-smi` 的轮询间隔秒数（默认 `15`）。
+- `weather`：透传给 Zebar 天气模块的设置（`enabled` 控制开关；`latitude`/`longitude` 留 `null` 走默认 IP 定位，填写数字坐标可避免代理导致位置漂移）。
 - `apps`：按进程名（不含 `.exe`）自定义显示名称和图标（可选：`ai`/`code`/`terminal`/`browser`/`chat`/`folder`/`media`/`game`/`doc`/`shield`/`creative`/`settings`/`default`）。
 
 ### GlazeWM 顶部间距
