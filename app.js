@@ -8,6 +8,12 @@ import {
   setAppLocale,
 } from './app-registry.js';
 import {
+  extractSessionProcHints,
+  findMediaSourceWindow,
+  getMediaSessionKey,
+  getValidMediaSessions,
+} from './media-utils.js';
+import {
   THEMES,
   broadcastMessage,
   computePopoverDimensions,
@@ -28,6 +34,9 @@ const CLOCK_SEC_STORAGE_KEY = 'minimal-tonal-bar-clock-seconds';
 const GPU_DETAIL_STORAGE_KEY = 'minimal-tonal-bar-gpu-detail';
 const GPU_PAUSED_STORAGE_KEY = 'atri-bar-gpu-paused';
 const MEM_GB_STORAGE_KEY = 'atri-bar-mem-gb';
+const POPOVER_PREWARM_LOCK_KEY = 'atri-bar-popover-prewarm-lock';
+const GPU_LEADER_LOCK_KEY = 'atri-bar-gpu-leader-v1';
+const GPU_LEADER_TTL_MS = 12_000;
 const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -690,99 +699,6 @@ function renderSystray(output) {
 let selectedMediaKey = null;
 let prevPlayingMediaKeys = new Set();
 
-function getMediaSessionKey(session) {
-  if (!session) return '';
-  if (typeof session.sessionId === 'string' && session.sessionId) return session.sessionId;
-  return `${session.title ?? ''}|${session.artist ?? ''}`;
-}
-
-function getValidMediaSessions(media) {
-  if (!media) return [];
-  const rawList = [];
-  if (Array.isArray(media.allSessions)) rawList.push(...media.allSessions);
-  if (media.currentSession) rawList.push(media.currentSession);
-
-  const seen = new Set();
-  const result = [];
-  for (const s of rawList) {
-    if (!s || (!s.title && !s.artist)) continue;
-    const key = getMediaSessionKey(s);
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    result.push(s);
-  }
-  return result;
-}
-
-function extractSessionProcHints(sessionId) {
-  const raw = String(sessionId ?? '').trim();
-  if (!raw) return [];
-  const leaf = raw.replace(/^.*[\\/]/, '');
-  const hints = new Set();
-
-  const pushClean = val => {
-    const clean = String(val ?? '')
-      .replace(/\.exe$/i, '')
-      .replace(/_[a-z0-9]{10,}$/i, '')
-      .trim()
-      .toLowerCase();
-    if (!clean) return;
-    hints.add(clean);
-    const dotLast = clean.split('.').pop();
-    if (dotLast && dotLast.length >= 2) hints.add(dotLast);
-    if (clean.includes('msedge')) hints.add('msedge');
-    if (clean.includes('chrome')) hints.add('chrome');
-    if (clean.includes('firefox')) hints.add('firefox');
-    if (clean.includes('brave')) hints.add('brave');
-    if (clean.includes('spotify')) hints.add('spotify');
-    if (clean.includes('cloudmusic')) hints.add('cloudmusic');
-    if (clean.includes('qqmusic')) hints.add('qqmusic');
-    if (clean.includes('bilibili')) hints.add('bilibili');
-  };
-
-  for (const part of leaf.split('!')) {
-    pushClean(part);
-  }
-  return Array.from(hints);
-}
-
-function findMediaSourceWindow(session, windows) {
-  const list = Array.isArray(windows) ? windows : [];
-  if (!session || list.length === 0) return null;
-
-  const titleNeedle = String(session.title ?? '').trim().toLowerCase();
-  const hints = extractSessionProcHints(session.sessionId);
-
-  if (hints.length > 0) {
-    const exact = list.filter(w => {
-      const p = String(w.processName ?? '').replace(/\.exe$/i, '').toLowerCase();
-      return p && hints.includes(p);
-    });
-    const candidates =
-      exact.length > 0
-        ? exact
-        : list.filter(w => {
-            const p = String(w.processName ?? '').replace(/\.exe$/i, '').toLowerCase();
-            return p && hints.some(h => h.length >= 3 && (p.includes(h) || h.includes(p)));
-          });
-
-    if (candidates.length === 1) return candidates[0];
-    if (candidates.length > 1) {
-      if (titleNeedle.length >= 2) {
-        const byTitle = candidates.find(w => String(w.title ?? '').toLowerCase().includes(titleNeedle));
-        if (byTitle) return byTitle;
-      }
-      return candidates[0];
-    }
-  }
-
-  if (titleNeedle.length >= 3) {
-    return list.find(w => String(w.title ?? '').toLowerCase().includes(titleNeedle)) ?? null;
-  }
-
-  return null;
-}
-
 function resolveMediaSourceName(session, matchedWin) {
   if (matchedWin) {
     return resolveApp(matchedWin).name;
@@ -931,7 +847,7 @@ function renderNetwork(output) {
     icon = ICONS.ethernet;
     tag = 'ETH';
     stateClass = 'state-accent';
-  } else if (type === 'proprietary_virtual') {
+  } else if (type === 'proprietary_virtual' || type === 'tunnel') {
     icon = ICONS.vpn;
     tag = nameHint.includes('META') || nameHint.includes('CLASH') || nameHint.includes('TUN') ? 'TUN' : 'VPN';
     stateClass = 'state-accent';
@@ -939,6 +855,10 @@ function renderNetwork(output) {
     icon = wifiIcon(strength);
     tag = gw?.ssid || `${strength}%`;
     stateClass = strength >= 50 ? 'state-accent' : 'state-warn';
+  } else if (iface && type && type !== 'loopback') {
+    icon = ICONS.ethernet;
+    tag = type === 'wwan' || type === 'wimax' ? 'CELL' : 'NET';
+    stateClass = 'state-accent';
   }
 
   const rxBytes = net.traffic?.received?.bytes ?? 0;
@@ -1123,6 +1043,46 @@ function parseNvidiaLine(rawLine) {
   return { usage, memUsed, memTotal, temp, name };
 }
 
+function claimGpuLeaderLease() {
+  try {
+    const now = Date.now();
+    const raw = window.localStorage.getItem(GPU_LEADER_LOCK_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.barId && parsed.barId !== BAR_ID && Number(parsed.expiresAt) > now) {
+        return false;
+      }
+    }
+    const ttl = Math.max(GPU_LEADER_TTL_MS, (userConfig.gpuBatteryPollSec + 5) * 1000);
+    window.localStorage.setItem(GPU_LEADER_LOCK_KEY, JSON.stringify({ barId: BAR_ID, expiresAt: now + ttl }));
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+function releaseGpuLeaderLease() {
+  try {
+    const raw = window.localStorage.getItem(GPU_LEADER_LOCK_KEY);
+    if (raw && JSON.parse(raw)?.barId === BAR_ID) {
+      window.localStorage.removeItem(GPU_LEADER_LOCK_KEY);
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function clearGpuDisplay() {
+  lastGpuData = null;
+  gpuHistory = [];
+  const el = document.getElementById('mod-gpu');
+  if (el) {
+    el.className = 'module interactive hidden';
+    el.innerHTML = '';
+    el.title = '';
+  }
+}
+
 function scheduleNextGpuPoll() {
   clearTimeout(gpuTimer);
   if (gpuDisabled || gpuPaused || !zebarRef) return;
@@ -1132,6 +1092,10 @@ function scheduleNextGpuPoll() {
 
 async function pollGpuOnce() {
   if (gpuPolling || gpuDisabled || gpuPaused || !zebarRef?.shellExec) return;
+  if (!claimGpuLeaderLease()) {
+    scheduleNextGpuPoll();
+    return;
+  }
   gpuPolling = true;
   const queryArgs = [
     '--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu,name',
@@ -1155,12 +1119,15 @@ async function pollGpuOnce() {
   if (parsed) {
     gpuFailCount = 0;
     renderGpu(parsed, true);
+    broadcastMessage({ type: 'GPU_DATA', barId: BAR_ID, data: parsed });
     scheduleNextGpuPoll();
   } else {
     gpuFailCount += 1;
     if (gpuFailCount >= GPU_MAX_FAILURES) {
       gpuDisabled = true;
       clearTimeout(gpuTimer);
+      clearGpuDisplay();
+      broadcastMessage({ type: 'GPU_UNAVAILABLE', barId: BAR_ID });
     } else {
       scheduleNextGpuPoll();
     }
@@ -1276,9 +1243,10 @@ async function computePopoverAnchor() {
   const x = Math.max(4, Math.min(Math.round(window.innerWidth - width - 4), Math.round(anchorCenterX - width / 2)));
   const y = currentDensity === 'compact' ? 37 : 43;
 
-  let barPhysX = 0;
-  let barPhysY = 0;
-  let barPhysW = Math.round(window.innerWidth * (window.devicePixelRatio || 1));
+  const fallbackScale = window.devicePixelRatio || 1;
+  let barPhysX = Number.isFinite(window.screenX) ? Math.round(window.screenX * fallbackScale) : 0;
+  let barPhysY = Number.isFinite(window.screenY) ? Math.round(window.screenY * fallbackScale) : 0;
+  let barPhysW = Math.round(window.innerWidth * fallbackScale);
   const win = zebarRef?.currentWidget?.()?.tauriWindow;
   if (win) {
     try {
@@ -1286,7 +1254,7 @@ async function computePopoverAnchor() {
         win.innerPosition?.() ?? win.outerPosition?.(),
         win.innerSize?.() ?? win.outerSize?.(),
       ]);
-      if (pos && Number.isFinite(pos.x)) {
+      if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
         barPhysX = pos.x;
         barPhysY = pos.y;
       }
@@ -1294,15 +1262,17 @@ async function computePopoverAnchor() {
         barPhysW = size.width;
       }
     } catch {
-      // Fallback to DPR estimate.
+      // Fallback to screenX/screenY + DPR estimate.
     }
   }
 
-  const pxPerCss = window.innerWidth > 0 ? barPhysW / window.innerWidth : (window.devicePixelRatio || 1);
+  const pxPerCss = window.innerWidth > 0 ? barPhysW / window.innerWidth : fallbackScale;
   const physW = Math.ceil(width * pxPerCss);
   const physH = Math.ceil(height * pxPerCss);
   const anchorPhysX = barPhysX + anchorCenterX * pxPerCss;
-  const physX = Math.max(barPhysX + 4, Math.min(barPhysX + barPhysW - physW - 4, Math.round(anchorPhysX - physW / 2)));
+  const minX = barPhysX + 4;
+  const maxX = Math.max(minX, barPhysX + barPhysW - physW - 4);
+  const physX = Math.max(minX, Math.min(maxX, Math.round(anchorPhysX - physW / 2)));
   const physY = Math.round(barPhysY + y * pxPerCss);
 
   return {
@@ -1325,8 +1295,26 @@ async function computePopoverAnchor() {
   };
 }
 
-async function prewarmTrayPopover() {
+function acquirePopoverPrewarmLock() {
+  try {
+    const now = Date.now();
+    const raw = window.localStorage.getItem(POPOVER_PREWARM_LOCK_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.barId && parsed.barId !== BAR_ID && Number(parsed.expiresAt) > now) {
+        return false;
+      }
+    }
+    window.localStorage.setItem(POPOVER_PREWARM_LOCK_KEY, JSON.stringify({ barId: BAR_ID, expiresAt: now + 8000 }));
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+async function prewarmTrayPopover(force = false) {
   if (trayMode !== 'popover' || popoverAlive || prewarmInFlight || !zebarRef?.startWidget) return;
+  if (!force && !acquirePopoverPrewarmLock()) return;
   prewarmInFlight = true;
   try {
     window.localStorage.setItem('atri-bar-popover-start-hidden', '1');
@@ -1341,7 +1329,10 @@ async function prewarmTrayPopover() {
     });
   } catch {
     prewarmInFlight = false;
-    try { window.localStorage.removeItem('atri-bar-popover-start-hidden'); } catch {}
+    try {
+      window.localStorage.removeItem('atri-bar-popover-start-hidden');
+      window.localStorage.removeItem(POPOVER_PREWARM_LOCK_KEY);
+    } catch {}
   }
 }
 
@@ -1378,7 +1369,7 @@ async function toggleTray() {
 
   // Always start hidden and position via exact physical coordinates once READY (supports multi-monitor & custom DPI).
   pendingShowAfterReady = true;
-  await prewarmTrayPopover();
+  await prewarmTrayPopover(true);
 }
 
 function switchTrayMode() {
@@ -1632,6 +1623,7 @@ function bindEvents() {
     } else {
       renderGpuPausedPlaceholder();
     }
+    broadcastMessage({ type: 'GPU_PAUSED', barId: BAR_ID, paused: gpuPaused });
     showToast(gpuPaused ? 'GPU: PAUSED' : 'GPU: LIVE');
   });
 
@@ -1642,14 +1634,34 @@ function bindEvents() {
     } else if (msg.type === 'TRAY_PREFS_CHANGED') {
       trayPrefs = msg.prefs ?? loadTrayPrefs();
       if (lastOutput) renderSystray(lastOutput);
+    } else if (msg.type === 'GPU_DATA' && msg.barId !== BAR_ID && msg.data && !gpuPaused) {
+      gpuDisabled = false;
+      gpuFailCount = 0;
+      renderGpu(msg.data, true);
+    } else if (msg.type === 'GPU_UNAVAILABLE' && msg.barId !== BAR_ID) {
+      gpuDisabled = true;
+      clearTimeout(gpuTimer);
+      clearGpuDisplay();
+    } else if (msg.type === 'GPU_PAUSED' && msg.barId !== BAR_ID) {
+      gpuPaused = Boolean(msg.paused);
+      clearTimeout(gpuTimer);
+      if (gpuPaused) {
+        if (lastGpuData) renderGpu(lastGpuData, false);
+        else renderGpuPausedPlaceholder();
+      } else {
+        gpuDisabled = false;
+        gpuFailCount = 0;
+        scheduleNextGpuPoll();
+      }
     } else if (msg.type === 'TRAY_POPOVER_READY') {
       prewarmInFlight = false;
       popoverAlive = true;
-      popoverOpen = Boolean(msg.open);
       if (pendingShowAfterReady) {
         pendingShowAfterReady = false;
         const pos = await computePopoverAnchor();
         broadcastMessage({ type: 'SHOW_TRAY_POPOVER', ...pos });
+      } else if (!msg.barId || msg.barId === BAR_ID) {
+        popoverOpen = Boolean(msg.open);
       }
       if (lastOutput) renderSystray(lastOutput);
     } else if (msg.type === 'TRAY_POPOVER_STATE') {
@@ -1658,6 +1670,9 @@ function bindEvents() {
       if (!msg.barId || msg.barId === BAR_ID) {
         popoverOpen = Boolean(msg.open);
         if (!popoverOpen) popoverToggleLock = Date.now();
+        if (lastOutput) renderSystray(lastOutput);
+      } else if (msg.open && popoverOpen) {
+        popoverOpen = false;
         if (lastOutput) renderSystray(lastOutput);
       }
     } else if (msg.type === 'TRAY_POPOVER_CLOSED') {
@@ -1672,6 +1687,7 @@ function bindEvents() {
 
   window.addEventListener('beforeunload', () => {
     clearTimeout(gpuTimer);
+    releaseGpuLeaderLease();
     broadcastMessage({ type: 'DESTROY_TRAY_POPOVER', barId: BAR_ID });
   });
 }

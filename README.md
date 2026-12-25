@@ -11,7 +11,7 @@ A floating top bar for Windows 11, built with **Zebar v3**. Works standalone, or
 - **4 themes & 2 layouts**: `CLOUD`, `SAKURA`, `MATCHA`, and `MIDNIGHT`, with independent layout density (`regular` / `compact`) and numeral font (`mono` / `sans`) options.
 - **Dual-mode system tray**: Switch between a floating icon grid and an in-bar horizontal drawer by right-clicking the tray button (`⌄`). Middle-click any tray icon to pin up to 4 icons to the bar.
 - **System monitors**: CPU, memory (click `MEM` to toggle `%` and used `GB`), NVIDIA GPU via `nvidia-smi` (auto-hides if unavailable; right-click to pause), battery, network, and weather.
-- **Media controls**: Reads Windows SMTC sessions with playback controls, left-click to focus the source window, and right-click to cycle between active media sources. Make sure SMTC is enabled in your media player.
+- **Media controls**: Reads Windows SMTC sessions with playback controls, left-click to focus the source window (when using GlazeWM and a matching window is found), and right-click to cycle between active media sources. Make sure SMTC is enabled in your media player.
 - **Localization & custom apps**: Follows system language (`zh` / `en`) for weekdays, common built-in app names, and some tooltips; supports per-process display name and icon overrides in `user-config.json`.
 - **Bundled assets**: Inline SVG icons (no Nerd Font required) and locally bundled `zebar@3.3.1` SDK so the bar starts without external CDN requests (weather data still requires network access).
 
@@ -62,6 +62,7 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
   "trayShowCount": false,
   "trayHideSystemIcons": false,
   "memoryDisplay": "pct",
+  "showAdjacentWorkspaces": true,
   "gpuBatteryPollSec": 15,
   "apps": {
     "my-app": {
@@ -81,6 +82,7 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
 | `trayShowCount` | `true` \| `false` | `false` | Show overflow icon count next to the tray button |
 | `trayHideSystemIcons` | `true` \| `false` | `false` | Hide duplicate Windows volume, battery, and network tray icons |
 | `memoryDisplay` | `"pct"` \| `"gb"` | `"pct"` | Default memory unit (`%` or used `GB`; also clickable on the bar) |
+| `showAdjacentWorkspaces` | `true` \| `false` | `true` | Show immediate empty neighbor workspaces (`N - 1`, `N + 1`) for mouse-only navigation |
 | `gpuBatteryPollSec` | `3`–`120` | `15` | `nvidia-smi` polling interval in seconds while on battery |
 | `apps` | object | `{}` | Per-process display name and `icon` override |
 
