@@ -64,6 +64,8 @@ let lastFocusedWinId = null;
 
 let toastTimer = null;
 let lastOutput = null;
+let lastGlazeWmRef = null;
+const closedWindowIds = new Set();
 let cpuHistory = [];
 let gpuHistory = [];
 let lastGpuData = null;
@@ -356,9 +358,21 @@ function renderLeft(output) {
     return;
   }
 
+  if (wm !== lastGlazeWmRef) {
+    lastGlazeWmRef = wm;
+    if (closedWindowIds.size > 0) {
+      const liveIds = new Set((wm.allWindows ?? []).map(w => w.id));
+      for (const id of Array.from(closedWindowIds)) {
+        if (!liveIds.has(id) || wm.focusedContainer?.id === id) {
+          closedWindowIds.delete(id);
+        }
+      }
+    }
+  }
+
   const workspaces = wm.currentWorkspaces ?? [];
   const wsMeta = workspaces.map(ws => {
-    const wins = collectWindows(ws);
+    const wins = collectWindows(ws).filter(w => !closedWindowIds.has(w.id));
     const seenIconKeys = new Set();
     const uniqueApps = [];
     for (const w of wins) {
@@ -428,10 +442,11 @@ function renderLeft(output) {
   }
 
   const activeWs = wm.displayedWorkspace ?? wm.focusedWorkspace ?? workspaces.find(w => w.isDisplayed || w.hasFocus);
-  let activeWindows = collectWindows(activeWs);
+  let activeWindows = collectWindows(activeWs).filter(w => !closedWindowIds.has(w.id));
   if (
     activeWindows.length === 0 &&
     wm.focusedContainer?.type === 'window' &&
+    !closedWindowIds.has(wm.focusedContainer.id) &&
     activeWs &&
     wm.focusedWorkspace?.id === activeWs.id
   ) {
@@ -1413,12 +1428,20 @@ function bindEvents() {
     }
   });
 
-  leftIsland.addEventListener('auxclick', e => {
+  leftIsland.addEventListener('auxclick', async e => {
     if (e.button !== 1) return;
     const winBtn = e.target.closest('[data-win-id]');
     if (winBtn && lastOutput?.glazewm) {
       e.preventDefault();
-      lastOutput.glazewm.runCommand('close', winBtn.dataset.winId);
+      const id = winBtn.dataset.winId;
+      closedWindowIds.add(id);
+      renderLeft(lastOutput);
+      try {
+        await lastOutput.glazewm.runCommand('close', id);
+      } catch {
+        closedWindowIds.delete(id);
+        if (lastOutput) renderLeft(lastOutput);
+      }
     }
   });
 
