@@ -323,8 +323,7 @@ function bindEvents() {
 function getPreviewOutput() {
   const ws2Wins = [
     { id: 'w1', type: 'window', processName: 'Antigravity', title: 'atri-bar', hasFocus: true, state: { type: 'tiling' } },
-    { id: 'w2', type: 'window', processName: 'explorer', className: 'CabinetWClass', title: 'C:\\Users\\demo\\atri-bar - 文件资源管理器', hasFocus: false, state: { type: 'minimized' } },
-    { id: 'w3', type: 'window', processName: 'MyCustomApp', title: 'Custom Tool', hasFocus: false, state: { type: 'tiling' } },
+    { id: 'w2', type: 'window', processName: 'WindowsTerminal', title: 'PowerShell', hasFocus: false, state: { type: 'minimized' } },
   ];
   const wsList = [
     { name: '1', displayName: '1', hasFocus: false, isDisplayed: false, children: [{ id: 'w0', type: 'window', processName: 'ChatGPT', title: 'ChatGPT' }] },

@@ -2,9 +2,9 @@
 
 A floating top bar for Windows 11, built with **Zebar v3**. Works standalone, or with **GlazeWM** to show workspaces and open windows.
 
-[简体中文](./README.zh-CN.md) · [Contributing](./CONTRIBUTING.md)
+[简体中文](https://github.com/chu8877d3/atri-bar/blob/main/README.zh-CN.md) · [Contributing](https://github.com/chu8877d3/atri-bar/blob/main/CONTRIBUTING.md)
 
-![Themes & Layouts](./resources/showcase-themes.png)
+![Themes & Layouts](https://raw.githubusercontent.com/chu8877d3/atri-bar/main/resources/showcase-themes.png)
 
 ## Features
 
@@ -17,7 +17,7 @@ A floating top bar for Windows 11, built with **Zebar v3**. Works standalone, or
 
 > Note: Live-tested on Windows 11 with a single display at 150% scaling; layout previews have also been checked at 100%, 125%, 150%, and 200% scaling. Multi-monitor setups have not been tested on physical hardware yet.
 
-![Popovers & System Tray](./resources/showcase-popovers.png)
+![Popovers & System Tray](https://raw.githubusercontent.com/chu8877d3/atri-bar/main/resources/showcase-popovers.png)
 
 ## Installation
 
@@ -149,4 +149,4 @@ All modules follow one interaction grammar: **left-click** opens a panel (or pri
 
 ## License
 
-[GPL-3.0](./LICENSE) (aligned with the bundled `zebar@3.3.1` client SDK; see [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md)).
+[GPL-3.0](https://github.com/chu8877d3/atri-bar/blob/main/LICENSE) (aligned with the bundled `zebar@3.3.1` client SDK; see [THIRD_PARTY_LICENSES.md](https://github.com/chu8877d3/atri-bar/blob/main/THIRD_PARTY_LICENSES.md)).
