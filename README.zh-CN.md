@@ -8,18 +8,18 @@
 
 ## 做了哪些东西
 
-- **全内联 SVG + 本地离线 SDK**：不用装 Nerd Font，不会出现图标变方框；`vendor/zebar.mjs` 已经把 `zebar@3.3.1` 打包在本地，断网也能直接跑（不用依赖外网 CDN）。
-- **4 套无描边配色**：`CLOUD`、`SAKURA`、`MATCHA`、`MIDNIGHT`，靠色块和轻阴影区分层级，点最左边的 Windows 图标轮换，顶栏和托盘面板会一起切。
-- **应用识别与兜底**：只看进程名和窗口类名来认应用（只有 UWP 宿主进程才读窗口标题），这样切网页或者切歌的时候，应用名和图标不会被标题带偏。遇到没收录的冷门软件，会按需跑一次 `probe-apps.ps1` 去读 `.exe` 自带的产品描述（本地缓存 7 天），图标自动画成首字母单色徽章。
+- **内置 SVG + 本地打包 SDK**：图标都是内置 SVG，不用装 Nerd Font；`vendor/zebar.mjs` 已经把 `zebar@3.3.1` 打包在本地，不依赖外网 CDN（除了天气数据需要联网，断网不影响顶栏正常启动和显示）。
+- **4 套无描边配色**：`CLOUD`、`SAKURA`、`MATCHA`、`MIDNIGHT`，靠色块和轻阴影区分层级，点最左边的 Windows 图标轮换，顶栏和托盘面板会同步切换。
+- **按进程识别应用与兜底**：只看进程名和窗口类名来认应用（只有 UWP 宿主进程才读窗口标题），这样切网页或者切歌的时候，应用名和图标不容易被标题带偏。遇到没收录的软件，会按需跑一次 `probe-apps.ps1` 读 `.exe` 自带的产品描述（本地缓存 7 天），图标退回到首字母徽章。
 - **两种系统托盘模式**：
-  - **悬浮纯图标网格（`popover`，默认）**：按 Win11 原生托盘的思路做的纯图标小方格，后台先预热藏好，点开大概 50ms 就能出来。坐标和窗口大小直接按真实物理像素算，125%、134%、150% 这类非标准缩放或者多屏下也不会偏位、切边。图标位图由自己单独缓存，遇到聊天软件消息闪烁发的空帧会先留住上一帧，排序也会记住，不会裂图或乱跳。
-  - **顶栏内横向抽屉（`inline`）**：右键点顶栏上的 `⌄` 按钮就能直接切回顶栏内横向展开；对任意托盘图标按中键可以置顶到顶栏（最多 4 个）。
-- **标准版和 80% 紧凑版共用一套代码**：同一份代码同时兼容标准尺寸（54px 顶栏 / 34px 岛高）和 80% 紧凑尺寸（46px 顶栏 / 28px 岛高），字体也支持等宽数字和全局无衬线黑体，各自写在本地 `user-config.json` 里就行，拉更新不会打架。
-- **内存、显卡和音乐细节**：
+  - **悬浮纯图标网格（`popover`，默认）**：仿 Win11 托盘样式做的纯图标小方格，后台先预热窗口来减少点击延迟。坐标和尺寸按物理像素计算，用来尽量避免高分缩放下的偏位或裁切（目前只在 150% 单屏下实测过，其他缩放比例和多屏情况还在验证）。图标位图在本地单独缓存，消息闪烁出现空帧时会先留住上一帧，并记住图标顺序，尽量减少闪烁和裂图。
+  - **顶栏内横向抽屉（`inline`）**：右键点顶栏上的 `⌄` 按钮就能随时切回顶栏内横向展开；对任意托盘图标按中键可以置顶到顶栏（最多 4 个）。
+- **标准版和紧凑版共用一份代码**：同一份代码同时兼容标准尺寸（54px 顶栏 / 34px 岛高）和 80% 紧凑尺寸（46px 顶栏 / 28px 岛高），字体支持等宽数字和全局无衬线黑体，各自写在本地 `user-config.json` 里就行，拉更新不会互相覆盖。
+- **硬件监控和音乐状态**：
   - **内存（MEM）**：点一下就能在百分比（`81%`）和已用内存（`25.0G`）之间切换。
   - **显卡（GPU）**：调 `nvidia-smi` 读 NVIDIA 独显负载和温度，插电 3 秒刷一次，离电默认降到 15 秒减少唤醒独显耗电；右键点一下能手动暂停或恢复轮询（没有 N 卡的话连续失败 3 次就自动停掉隐藏）。
-  - **音乐胶囊**：接入系统 SMTC 的播放器直接带切歌和暂停；没接 SMTC 的播放器（比如网易云音乐 3.x、QQ 音乐、酷狗、汽水音乐）内置了窗口标题兜底，点歌名会自动切去对应的工作区并聚焦窗口。
-- **中英文自动切换**：默认按系统语言决定星期、系统软件名和提示文案，也可以在配置里手动固定成 `zh` 或 `en`。
+  - **音乐胶囊**：接入系统 SMTC 的播放器直接带切歌和暂停；没接 SMTC 的播放器（比如网易云音乐 3.x、QQ 音乐、酷狗、汽水音乐等）走窗口标题兜底，点歌名会切去对应的工作区并聚焦窗口。
+- **中英文自动切换**：默认按系统语言决定星期、常见系统软件名和提示文案，也可以在配置里手动固定成 `zh` 或 `en`。
 
 ![系统托盘双模式预览](./resources/showcase-tray.png)
 
@@ -35,7 +35,7 @@ winget install glzr-io.zebar
 winget install glzr-io.glazewm
 ```
 
-### 方式一：Git 直接克隆到 Zebar 目录（推荐）
+### 用 Git 克隆到 Zebar 目录
 
 ```powershell
 git clone https://github.com/chu8877d3/atri-bar.git "$env:USERPROFILE\.glzr\zebar\atri-bar"
@@ -46,10 +46,6 @@ git clone https://github.com/chu8877d3/atri-bar.git "$env:USERPROFILE\.glzr\zeba
 ```powershell
 git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 ```
-
-### 方式二：Zebar 官方市场
-
-打开 Zebar 设置 -> **Marketplace** -> 搜 `atri-bar` 直接装。
 
 ### 在 Zebar 里启用
 
@@ -83,7 +79,7 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 - `trayHideSystemIcons`：要不要隐藏系统自带的音量、电池、网络重复图标（默认 `false`）。
 - `memoryDisplay`：内存默认显 `"pct"`（百分比）还是 `"gb"`（已用 G），点顶栏 `MEM` 也能直接切。
 - `gpuBatteryPollSec`：笔记本离电时 `nvidia-smi` 的轮询间隔秒数（默认 `15`）。
-- `apps`：按进程名（不带 `.exe`）覆盖显示名称、单色图标（`ai`/`code`/`terminal`/`browser`/`chat`/`folder`/`media`/`game`/`doc`/`shield`/`creative`/`settings`/`default`）或者 `isPlayer` 音乐兜底标记。
+- `apps`：按进程名（不带 `.exe`）覆盖显示名称、图标（`ai`/`code`/`terminal`/`browser`/`chat`/`folder`/`media`/`game`/`doc`/`shield`/`creative`/`settings`/`default`）或者 `isPlayer` 音乐兜底标记。
 
 ### GlazeWM 顶部间距对照
 
@@ -107,11 +103,11 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 - **内存（MEM）**：点击切换 `%` 和 `G`。
 - **GPU**：左键开关温度显示，**右键**暂停或恢复独显轮询。
 
-## 只读命令权限说明
+## 命令权限说明
 
 `zpack.json` 里只放行了两条只读命令：
 1. `nvidia-smi --query-gpu=...`：只读显卡负载、显存和温度。
-2. `powershell ... -File <安装目录>\probe-apps.ps1 <进程名>`：正则写死了只允许执行 Zebar 本地包目录或市场下载目录里的 `probe-apps.ps1`（不接受路径穿越），只在遇到不认识的进程时读一次 `.exe` 元数据。
+2. `powershell ... -File <安装目录>\probe-apps.ps1 <进程名>`：正则限制只允许执行 Zebar 本地包目录或市场下载目录里的 `probe-apps.ps1`（不接受路径穿越），只在遇到不认识的进程时读一次 `.exe` 元数据。
 
 ## 开源协议
 
