@@ -372,8 +372,58 @@ function renderLeft(output) {
   }
 
   const workspaces = wm.currentWorkspaces ?? [];
-  const wsMeta = workspaces.map(ws => {
-    const wins = collectWindows(ws).filter(w => !closedWindowIds.has(w.id));
+  const activeWs = wm.displayedWorkspace ?? wm.focusedWorkspace ?? workspaces.find(w => w.isDisplayed || w.hasFocus);
+
+  let displayWorkspaces = workspaces;
+  if (userConfig.showAdjacentWorkspaces && activeWs && /^[1-9]\d*$/.test(String(activeWs.name))) {
+    const curNum = Number(activeWs.name);
+    const allKnownNames = new Set(
+      [...workspaces, ...(wm.allWorkspaces ?? [])].map(w => String(w.name)),
+    );
+    let maxWs = 9;
+    for (const name of allKnownNames) {
+      if (/^[1-9]\d*$/.test(name)) {
+        const n = Number(name);
+        if (n > maxWs) maxWs = n;
+      }
+    }
+
+    const extras = [];
+    for (const neighbor of [curNum - 1, curNum + 1]) {
+      if (neighbor >= 1 && neighbor <= maxWs && !allKnownNames.has(String(neighbor))) {
+        extras.push({
+          name: String(neighbor),
+          displayName: null,
+          hasFocus: false,
+          isDisplayed: false,
+          isVirtualEmpty: true,
+          children: [],
+        });
+      }
+    }
+
+    if (extras.length > 0) {
+      const combined = [...workspaces, ...extras];
+      const allNumeric = combined.every(w => /^[1-9]\d*$/.test(String(w.name)));
+      if (allNumeric) {
+        combined.sort((a, b) => Number(a.name) - Number(b.name));
+        displayWorkspaces = combined;
+      } else {
+        const out = [];
+        const prevExtra = extras.find(e => Number(e.name) === curNum - 1);
+        const nextExtra = extras.find(e => Number(e.name) === curNum + 1);
+        for (const ws of workspaces) {
+          if (ws.name === activeWs.name && prevExtra) out.push(prevExtra);
+          out.push(ws);
+          if (ws.name === activeWs.name && nextExtra) out.push(nextExtra);
+        }
+        displayWorkspaces = out;
+      }
+    }
+  }
+
+  const wsMeta = displayWorkspaces.map(ws => {
+    const wins = ws.isVirtualEmpty ? [] : collectWindows(ws).filter(w => !closedWindowIds.has(w.id));
     const seenIconKeys = new Set();
     const uniqueApps = [];
     for (const w of wins) {
@@ -391,7 +441,7 @@ function renderLeft(output) {
   const wsSig = wsMeta
     .map(
       ({ ws, wins, uniqueApps, appNames }) =>
-        `${ws.name}:${ws.displayName ?? ''}:${ws.hasFocus ? 1 : 0}:${ws.isDisplayed ? 1 : 0}:${wins.length}:${uniqueApps.map(u => u.iconSig).join(',')}:${appNames.join(',')}`,
+        `${ws.name}:${ws.displayName ?? ''}:${ws.hasFocus ? 1 : 0}:${ws.isDisplayed ? 1 : 0}:${ws.isVirtualEmpty ? 1 : 0}:${wins.length}:${uniqueApps.map(u => u.iconSig).join(',')}:${appNames.join(',')}`,
     )
     .join('|');
 
@@ -402,6 +452,7 @@ function renderLeft(output) {
         const classes = ['workspace'];
         if (ws.hasFocus) classes.push('focused');
         if (ws.isDisplayed) classes.push('displayed');
+        if (ws.isVirtualEmpty) classes.push('empty');
         const label = escapeHtml(ws.displayName ?? ws.name);
         const nameAttr = escapeHtml(ws.name);
         const visibleApps = uniqueApps.slice(0, 2);
@@ -411,7 +462,11 @@ function renderLeft(output) {
             ? `<span class="ws-icons">${visibleApps.map(u => renderAppIconSvg(u.app, 10)).join('')}${extraCount > 0 ? `<span class="ws-more">+${extraCount}</span>` : ''}</span>`
             : '';
         const namesTip = appNames.filter(Boolean).join(', ');
-        const tip = namesTip ? `Workspace ${ws.name}: ${namesTip}` : `Workspace ${ws.name}`;
+        const tip = ws.isVirtualEmpty
+          ? `Workspace ${ws.name} (Empty)`
+          : namesTip
+            ? `Workspace ${ws.name}: ${namesTip}`
+            : `Workspace ${ws.name}`;
         return `<button type="button" class="${classes.join(' ')}" data-ws="${nameAttr}" title="${escapeHtml(tip)}"><span>${label}</span>${iconsHtml}</button>`;
       })
       .join('');
@@ -442,7 +497,6 @@ function renderLeft(output) {
     controlsEl.innerHTML = ctrlParts.join('');
   }
 
-  const activeWs = wm.displayedWorkspace ?? wm.focusedWorkspace ?? workspaces.find(w => w.isDisplayed || w.hasFocus);
   let activeWindows = collectWindows(activeWs).filter(w => !closedWindowIds.has(w.id));
   if (
     activeWindows.length === 0 &&

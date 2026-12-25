@@ -27,6 +27,7 @@ const DEFAULT_CONFIG = {
   trayShowCount: false,
   trayHideSystemIcons: false,
   memoryDisplay: 'pct',
+  showAdjacentWorkspaces: true,
   gpuBatteryPollSec: 15,
   apps: {},
 };
@@ -64,6 +65,7 @@ function sanitizeConfig(raw) {
     trayShowCount: Boolean(cfg.trayShowCount),
     trayHideSystemIcons: Boolean(cfg.trayHideSystemIcons),
     memoryDisplay: cfg.memoryDisplay === 'gb' ? 'gb' : 'pct',
+    showAdjacentWorkspaces: cfg.showAdjacentWorkspaces !== false,
     gpuBatteryPollSec:
       Number.isFinite(cfg.gpuBatteryPollSec) && cfg.gpuBatteryPollSec >= 3
         ? Math.min(120, Math.round(cfg.gpuBatteryPollSec))
@@ -98,6 +100,7 @@ export async function loadUserConfig() {
             trayShowCount: cachedUserConfig.trayShowCount,
             trayHideSystemIcons: cachedUserConfig.trayHideSystemIcons,
             memoryDisplay: cachedUserConfig.memoryDisplay,
+            showAdjacentWorkspaces: cachedUserConfig.showAdjacentWorkspaces,
             gpuBatteryPollSec: cachedUserConfig.gpuBatteryPollSec,
           }),
         );
