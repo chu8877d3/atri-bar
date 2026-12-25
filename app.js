@@ -1,6 +1,16 @@
 import { configureNativeMetaProbe, loadUserAppOverrides, setAppLocale } from './app-registry.js';
+import {
+  CALENDAR_POPOVER_SIZE,
+  completeTimer,
+  formatTimerClock,
+  getTimerRemainingMs,
+  isTimerFinished,
+  loadTimerState,
+  saveTimerState,
+} from './calendar-core.js';
 import { WEEKDAYS, createStrings } from './i18n.js';
 import { createMediaPanel } from './media-panel.js';
+import { createPopoverBridge } from './popover-bridge.js';
 import { createTelemetryPanel } from './telemetry-panel.js';
 import {
   THEMES,
@@ -31,6 +41,8 @@ let currentTheme = loadTheme();
 let currentDensity = userConfig.density;
 let currentFont = userConfig.font;
 let showSeconds = loadStorage(CLOCK_SEC_STORAGE_KEY, '0') === '1';
+let timerState = loadTimerState();
+let lastNotifiedEndAt = 0;
 
 let toastTimer = null;
 let lastOutput = null;
@@ -74,10 +86,14 @@ const sharedDeps = {
   showToast,
 };
 
-const trayController = createTrayController(sharedDeps);
+const popoverBridge = createPopoverBridge(sharedDeps);
+const trayController = createTrayController({
+  ...sharedDeps,
+  popoverBridge,
+});
 const wmPanel = createWmPanel({
   ...sharedDeps,
-  onWindowFocusChanged: () => trayController.hideIfOpen(),
+  onWindowFocusChanged: () => popoverBridge.hideIfOpen(),
 });
 const mediaPanel = createMediaPanel(sharedDeps);
 const telemetryPanel = createTelemetryPanel(sharedDeps);
@@ -159,6 +175,31 @@ function setupAutoTheme() {
   mq.addEventListener?.('change', e => sync(e.matches));
 }
 
+function updateTimerBadge(nowMs = Date.now()) {
+  const el = document.getElementById('clock-timer');
+  if (!el) return;
+  if (isTimerFinished(timerState, nowMs)) {
+    const doneEndAt = timerState.endAt;
+    timerState = saveTimerState(completeTimer(timerState), true);
+    if (doneEndAt && doneEndAt !== lastNotifiedEndAt) {
+      lastNotifiedEndAt = doneEndAt;
+      showToast(strings.timerDoneToast);
+    }
+  }
+  if (timerState.status === 'running' || timerState.status === 'paused') {
+    const rem = getTimerRemainingMs(timerState, nowMs);
+    const label = formatTimerClock(rem);
+    const paused = timerState.status === 'paused';
+    const text = paused ? `II ${label}` : label;
+    if (el.textContent !== text) el.textContent = text;
+    el.classList.toggle('paused', paused);
+    el.classList.remove('hidden');
+  } else {
+    el.classList.add('hidden');
+    el.classList.remove('paused');
+  }
+}
+
 function updateClock() {
   const now = new Date();
   const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -181,6 +222,7 @@ function updateClock() {
       timeEl.innerHTML = html;
     }
   }
+  updateTimerBadge(now.getTime());
 }
 
 function renderAll(output) {
@@ -208,10 +250,22 @@ function bindEvents() {
     { passive: false },
   );
 
-  document.getElementById('btn-clock').addEventListener('click', () => {
+  const clockBtn = document.getElementById('btn-clock');
+  clockBtn.addEventListener('click', () => {
+    popoverBridge.togglePanel('calendar', () => clockBtn, () => CALENDAR_POPOVER_SIZE);
+  });
+  clockBtn.addEventListener('contextmenu', e => {
+    e.preventDefault();
     showSeconds = !showSeconds;
     saveStorage(CLOCK_SEC_STORAGE_KEY, showSeconds ? '1' : '0');
     updateClock();
+  });
+
+  popoverBridge.onStateChange(openPanel => {
+    const isCalOpen = openPanel === 'calendar';
+    clockBtn.classList.toggle('popover-open', isCalOpen);
+    if (isCalOpen) clockBtn.removeAttribute('title');
+    else clockBtn.title = strings.clockTitle;
   });
 
   wmPanel.bindEvents();
@@ -223,15 +277,19 @@ function bindEvents() {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'THEME_CHANGED' && msg.theme && msg.theme !== currentTheme) {
       applyTheme(msg.theme, false, false);
+    } else if (msg.type === 'TIMER_STATE_CHANGED') {
+      timerState = msg.timer ?? loadTimerState();
+      updateTimerBadge(Date.now());
     } else {
       telemetryPanel.handleBroadcast(msg);
-      await trayController.handleBroadcast(msg);
+      trayController.handleBroadcast(msg);
+      await popoverBridge.handleBroadcast(msg);
     }
   });
 
   window.addEventListener('beforeunload', () => {
     telemetryPanel.cleanup();
-    trayController.cleanup();
+    popoverBridge.cleanup();
   });
 }
 
@@ -405,7 +463,7 @@ async function init() {
   telemetryPanel.startGpuMonitor();
 
   if (mods.systray !== false && trayController.getMode() === 'popover') {
-    setTimeout(() => trayController.prewarm(false), 1200);
+    setTimeout(() => popoverBridge.prewarm(false), 1200);
   }
 }
 

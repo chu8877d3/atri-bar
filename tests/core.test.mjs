@@ -39,6 +39,22 @@ const { createStrings } = await import('../i18n.js');
 const { formatRate, formatDurationMs, buildSparkPaths, escapeHtml, renderBrandIcon } = await import('../ui-icons.js');
 const { collectWindows, buildDisplayWorkspaces } = await import('../wm-panel.js');
 const { parseNvidiaLine, formatKeyboardLayout, extractPrimaryIpv4, nextNetworkView } = await import('../telemetry-panel.js');
+const { clampPopoverPhysX } = await import('../popover-bridge.js');
+const {
+  buildCalendarGrid,
+  shiftMonth,
+  formatCalendarHeading,
+  getCalendarWeekdays,
+  startTimer,
+  pauseTimer,
+  resetTimer,
+  completeTimer,
+  getTimerRemainingMs,
+  isTimerFinished,
+  formatTimerClock,
+  saveTimerState,
+  loadTimerState,
+} = await import('../calendar-core.js');
 
 const {
   resolveApp,
@@ -434,4 +450,60 @@ test('Phase 1: mediaShowControls, network views/IP extraction, and user-custom.c
 
   // loadUserCustomCss returns false cleanly in non-DOM Node environment.
   assert.equal(await loadUserCustomCss(), false);
+});
+
+test('Phase 2: calendar grid math handles leap years, year rollovers, and weekday start', () => {
+  assert.deepEqual(shiftMonth(2026, 11, 1), { year: 2027, month: 0 });
+  assert.deepEqual(shiftMonth(2026, 0, -1), { year: 2025, month: 11 });
+  assert.equal(formatCalendarHeading(2026, 11, 'zh'), '2026年 12月');
+  assert.equal(formatCalendarHeading(2026, 11, 'en'), 'December 2026');
+  assert.deepEqual(getCalendarWeekdays('zh', 1), ['一', '二', '三', '四', '五', '六', '日']);
+  assert.deepEqual(getCalendarWeekdays('en', 0), ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']);
+
+  // Leap year Feb 2024 has 29 days; non-leap Feb 2025 has 28 days.
+  const leapFeb = buildCalendarGrid(2024, 1, 1, new Date(2024, 1, 29));
+  assert.equal(leapFeb.length, 42);
+  const leapInMonth = leapFeb.filter(c => c.inMonth);
+  assert.equal(leapInMonth.length, 29);
+  assert.equal(leapFeb.filter(c => c.isToday).length, 1);
+  assert.equal(leapFeb.find(c => c.isToday).day, 29);
+
+  const nonLeapFeb = buildCalendarGrid(2025, 1, 0, new Date(2025, 1, 15));
+  assert.equal(nonLeapFeb.length, 42);
+  assert.equal(nonLeapFeb.filter(c => c.inMonth).length, 28);
+});
+
+test('Phase 2: focus timer state machine and popover anchor clamping', () => {
+  memStorage.clear();
+  const t0 = 1_700_000_000_000;
+  let st = resetTimer(null, 25);
+  assert.equal(st.status, 'idle');
+  assert.equal(formatTimerClock(getTimerRemainingMs(st, t0)), '25:00');
+
+  st = startTimer(st, t0);
+  assert.equal(st.status, 'running');
+  assert.equal(getTimerRemainingMs(st, t0 + 61_000), 25 * 60_000 - 61_000);
+  assert.equal(formatTimerClock(getTimerRemainingMs(st, t0 + 61_000)), '23:59');
+  assert.equal(isTimerFinished(st, t0 + 25 * 60_000 - 1), false);
+  assert.equal(isTimerFinished(st, t0 + 25 * 60_000), true);
+
+  st = pauseTimer(st, t0 + 60_000);
+  assert.equal(st.status, 'paused');
+  assert.equal(st.remainingMs, 24 * 60_000);
+
+  saveTimerState(st, false);
+  assert.deepEqual(loadTimerState(), st);
+
+  const done = completeTimer(st);
+  assert.equal(done.status, 'done');
+  assert.equal(getTimerRemainingMs(done, t0), 0);
+  const restarted = startTimer(done, t0);
+  assert.equal(restarted.status, 'running');
+  assert.equal(restarted.remainingMs, 25 * 60_000);
+
+  // Anchor clamping keeps popover strictly within current monitor physical bounds.
+  assert.equal(clampPopoverPhysX(20, 300, 0, 2560, 4), 4);
+  assert.equal(clampPopoverPhysX(2550, 300, 0, 2560, 4), 2256);
+  assert.equal(clampPopoverPhysX(1280, 300, 0, 2560, 4), 1130);
+  assert.equal(clampPopoverPhysX(2600, 300, 2560, 1920, 4), 2564);
 });

@@ -1,3 +1,5 @@
+import { CALENDAR_POPOVER_SIZE, loadTimerState } from './calendar-core.js';
+import { createCalendarPanel } from './calendar-panel.js';
 import {
   broadcastMessage,
   computePopoverDimensions,
@@ -15,6 +17,7 @@ let trayPrefs = loadTrayPrefs();
 let locale = resolveLocale();
 let lastTrayOutput = null;
 let zebarRef = null;
+let activePanel = 'tray';
 let desiredVisible = false;
 let isVisible = false;
 let opSeq = 0;
@@ -26,11 +29,17 @@ let activeBarId = null;
 let lastAnchorPayload = null;
 
 const processTray = createTrayProcessor(() => {
-  if (lastTrayOutput) render(lastTrayOutput);
+  if (lastTrayOutput) renderTray(lastTrayOutput);
 });
+
+let calendarPanel = null;
 
 function applyTheme(themeId) {
   document.body.setAttribute('data-theme', themeId || loadTheme());
+}
+
+function applyFont(font) {
+  document.body.setAttribute('data-font', font === 'sans' ? 'sans' : 'mono');
 }
 
 function triggerPopAnim() {
@@ -39,6 +48,18 @@ function triggerPopAnim() {
   card.classList.remove('animate-in');
   void card.offsetWidth;
   card.classList.add('animate-in');
+}
+
+function applyPanelVisibility(panel) {
+  activePanel = panel === 'calendar' ? 'calendar' : 'tray';
+  const trayPanelEl = document.getElementById('panel-tray');
+  const calPanelEl = document.getElementById('panel-calendar');
+  const card = document.getElementById('popover-card');
+  trayPanelEl?.classList.toggle('hidden', activePanel !== 'tray');
+  calPanelEl?.classList.toggle('hidden', activePanel !== 'calendar');
+  if (card) {
+    card.setAttribute('aria-label', activePanel === 'calendar' ? 'Calendar and Focus Timer' : 'System tray');
+  }
 }
 
 async function getEmpiricalScale(win, fallbackScale) {
@@ -53,8 +74,18 @@ async function getEmpiricalScale(win, fallbackScale) {
   return Number.isFinite(fallbackScale) && fallbackScale > 0 ? fallbackScale : (window.devicePixelRatio || 1);
 }
 
-function computeClampedPhysRect(itemCount, scale, payload) {
-  const { width, height } = computePopoverDimensions(Math.max(1, itemCount));
+function getTargetDimensions(panel, payload) {
+  if (panel === 'calendar') {
+    return {
+      width: Number.isFinite(payload?.width) && payload.width > 0 ? payload.width : CALENDAR_POPOVER_SIZE.width,
+      height: Number.isFinite(payload?.height) && payload.height > 0 ? payload.height : CALENDAR_POPOVER_SIZE.height,
+    };
+  }
+  return computePopoverDimensions(Math.max(1, lastItemCount));
+}
+
+function computeClampedPhysRect(panel, scale, payload) {
+  const { width, height } = getTargetDimensions(panel, payload);
   const physW = Math.ceil(width * scale);
   const physH = Math.ceil(height * scale);
   let physX = payload?.physX;
@@ -84,14 +115,14 @@ async function applyGeometry(win, rect, seq) {
   return seq === opSeq && desiredVisible;
 }
 
-async function syncWindowSize(itemCount) {
-  if (!zebarRef || !desiredVisible || !isVisible) return;
+async function syncTrayWindowSize() {
+  if (!zebarRef || !desiredVisible || !isVisible || activePanel !== 'tray') return;
   const seq = opSeq;
   const win = zebarRef.currentWidget?.()?.tauriWindow;
   if (!win?.setSize) return;
   const scale = await getEmpiricalScale(win, lastAnchorPayload?.pxPerCss);
-  if (seq !== opSeq || !desiredVisible) return;
-  const rect = computeClampedPhysRect(itemCount, scale, lastAnchorPayload);
+  if (seq !== opSeq || !desiredVisible || activePanel !== 'tray') return;
+  const rect = computeClampedPhysRect('tray', scale, lastAnchorPayload);
   await applyGeometry(win, rect, seq);
 }
 
@@ -100,9 +131,10 @@ async function hidePopover() {
   const wasVisible = isVisible || desiredVisible;
   desiredVisible = false;
   isVisible = false;
+  calendarPanel?.onHide();
   if (!wasVisible) return;
 
-  broadcastMessage({ type: 'TRAY_POPOVER_STATE', open: false, barId: activeBarId });
+  broadcastMessage({ type: 'POPOVER_STATE', open: false, panel: activePanel, barId: activeBarId });
 
   const widget = zebarRef?.currentWidget?.();
   const win = widget?.tauriWindow;
@@ -116,7 +148,7 @@ async function hidePopover() {
   }
 
   if (seq !== opSeq) return;
-  broadcastMessage({ type: 'TRAY_POPOVER_CLOSED', barId: activeBarId });
+  broadcastMessage({ type: 'POPOVER_CLOSED', barId: activeBarId });
   try {
     await widget?.close?.();
   } catch {
@@ -132,13 +164,27 @@ async function showPopoverAt(payload) {
   const seq = ++opSeq;
   const prevBarId = activeBarId;
   const nextBarId = payload?.barId || activeBarId;
-  if (prevBarId && nextBarId && prevBarId !== nextBarId && (isVisible || desiredVisible)) {
-    // Notify the previous monitor's bar before handing ownership to another monitor.
-    broadcastMessage({ type: 'TRAY_POPOVER_STATE', open: false, barId: prevBarId });
+  const nextPanel = payload?.panel === 'calendar' ? 'calendar' : 'tray';
+  const wasVisible = isVisible || desiredVisible;
+
+  if (prevBarId && nextBarId && prevBarId !== nextBarId && wasVisible) {
+    broadcastMessage({ type: 'POPOVER_STATE', open: false, panel: activePanel, barId: prevBarId });
   }
+
   desiredVisible = true;
   if (nextBarId) activeBarId = nextBarId;
   if (payload) lastAnchorPayload = payload;
+  if (wasVisible) {
+    suppressBlurUntil = Date.now() + 280;
+  }
+
+  applyPanelVisibility(nextPanel);
+  if (nextPanel === 'calendar') {
+    calendarPanel?.onShow(true);
+  } else {
+    calendarPanel?.onHide();
+    if (lastTrayOutput) renderTray(lastTrayOutput);
+  }
 
   const scale =
     Number.isFinite(payload?.pxPerCss) && payload.pxPerCss > 0
@@ -146,13 +192,14 @@ async function showPopoverAt(payload) {
       : await getEmpiricalScale(win);
   if (seq !== opSeq || !desiredVisible) return;
 
-  const rect = computeClampedPhysRect(Math.max(1, lastItemCount), scale, lastAnchorPayload);
+  const rect = computeClampedPhysRect(nextPanel, scale, lastAnchorPayload);
   const ok = await applyGeometry(win, rect, seq);
   if (!ok) {
     if (seq === opSeq) {
       desiredVisible = false;
       isVisible = false;
-      broadcastMessage({ type: 'TRAY_POPOVER_STATE', open: false, barId: activeBarId });
+      calendarPanel?.onHide();
+      broadcastMessage({ type: 'POPOVER_STATE', open: false, panel: activePanel, barId: activeBarId });
     }
     return;
   }
@@ -164,7 +211,8 @@ async function showPopoverAt(payload) {
     if (seq === opSeq) {
       desiredVisible = false;
       isVisible = false;
-      broadcastMessage({ type: 'TRAY_POPOVER_STATE', open: false, barId: activeBarId });
+      calendarPanel?.onHide();
+      broadcastMessage({ type: 'POPOVER_STATE', open: false, panel: activePanel, barId: activeBarId });
     }
     return;
   }
@@ -176,7 +224,7 @@ async function showPopoverAt(payload) {
 
   shownAt = Date.now();
   isVisible = true;
-  broadcastMessage({ type: 'TRAY_POPOVER_STATE', open: true, barId: activeBarId });
+  broadcastMessage({ type: 'POPOVER_STATE', open: true, panel: activePanel, barId: activeBarId });
 
   try {
     await widget?.setZOrder?.('top_most');
@@ -191,13 +239,12 @@ async function showPopoverAt(payload) {
     // Ignore focus failure.
   }
 
-  // Self-heal geometry if target monitor WebView2 scale differs from pre-show scale.
   const verifyScale = async () => {
     if (seq !== opSeq || !desiredVisible || !isVisible) return;
     const actualScale = await getEmpiricalScale(win, scale);
     if (seq !== opSeq || !desiredVisible) return;
     if (Math.abs(actualScale - scale) > 0.02) {
-      const fixedRect = computeClampedPhysRect(Math.max(1, lastItemCount), actualScale, lastAnchorPayload);
+      const fixedRect = computeClampedPhysRect(activePanel, actualScale, lastAnchorPayload);
       await applyGeometry(win, fixedRect, seq);
     }
   };
@@ -209,7 +256,8 @@ async function destroyPopover() {
   ++opSeq;
   desiredVisible = false;
   isVisible = false;
-  broadcastMessage({ type: 'TRAY_POPOVER_CLOSED', barId: activeBarId });
+  calendarPanel?.onHide();
+  broadcastMessage({ type: 'POPOVER_CLOSED', barId: activeBarId });
   try {
     await zebarRef?.currentWidget?.()?.close?.();
   } catch {
@@ -217,7 +265,7 @@ async function destroyPopover() {
   }
 }
 
-function render(systrayOutput) {
+function renderTray(systrayOutput) {
   lastTrayOutput = systrayOutput;
   const gridEl = document.getElementById('tray-grid');
   const emptyEl = document.getElementById('empty-state');
@@ -277,8 +325,8 @@ function render(systrayOutput) {
     gridEl.replaceChildren(...nodes);
   }
 
-  if (prevCount !== items.length && isVisible) {
-    syncWindowSize(items.length);
+  if (prevCount !== items.length && isVisible && activePanel === 'tray') {
+    syncTrayWindowSize();
   }
 }
 
@@ -326,8 +374,10 @@ function bindEvents() {
     if (!tile) return;
     e.preventDefault();
     trayPrefs = togglePinTrayKey(tile.dataset.stableKey);
-    if (lastTrayOutput) render(lastTrayOutput);
+    if (lastTrayOutput) renderTray(lastTrayOutput);
   });
+
+  calendarPanel?.bindEvents();
 
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
@@ -341,14 +391,20 @@ function bindEvents() {
       applyTheme(msg.theme);
     } else if (msg.type === 'TRAY_PREFS_CHANGED') {
       trayPrefs = msg.prefs ?? loadTrayPrefs();
-      if (lastTrayOutput) render(lastTrayOutput);
-    } else if (msg.type === 'SHOW_TRAY_POPOVER') {
+      if (lastTrayOutput) renderTray(lastTrayOutput);
+    } else if (msg.type === 'TIMER_STATE_CHANGED') {
+      calendarPanel?.syncTimerState(msg.timer ?? loadTimerState());
+    } else if (msg.type === 'SHOW_POPOVER' || msg.type === 'SHOW_TRAY_POPOVER') {
       showPopoverAt(msg);
-    } else if (msg.type === 'HIDE_TRAY_POPOVER' || msg.type === 'CLOSE_TRAY_POPOVER') {
+    } else if (
+      msg.type === 'HIDE_POPOVER' ||
+      msg.type === 'HIDE_TRAY_POPOVER' ||
+      msg.type === 'CLOSE_TRAY_POPOVER'
+    ) {
       if (!msg.barId || !activeBarId || msg.barId === activeBarId) {
         hidePopover();
       }
-    } else if (msg.type === 'DESTROY_TRAY_POPOVER') {
+    } else if (msg.type === 'DESTROY_POPOVER' || msg.type === 'DESTROY_TRAY_POPOVER') {
       if (!msg.barId || !activeBarId || msg.barId === activeBarId) {
         destroyPopover();
       }
@@ -356,7 +412,8 @@ function bindEvents() {
   });
 
   window.addEventListener('beforeunload', () => {
-    broadcastMessage({ type: 'TRAY_POPOVER_CLOSED', barId: activeBarId });
+    calendarPanel?.onHide();
+    broadcastMessage({ type: 'POPOVER_CLOSED', barId: activeBarId });
   });
 }
 
@@ -387,18 +444,33 @@ function getPreviewTray() {
 async function init() {
   const params = new URLSearchParams(window.location.search);
   const themeParam = params.get('theme');
+  const localeParam = params.get('locale');
+  const fontParam = params.get('font');
+  const panelParam = params.get('panel');
+
   applyTheme(themeParam || loadTheme());
   const cfg = await loadUserConfig();
   loadUserCustomCss();
-  locale = resolveLocale(cfg.locale);
+  locale = resolveLocale(localeParam || cfg.locale);
+  applyFont(fontParam || cfg.font);
   document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
   trayPrefs = loadTrayPrefs();
+
+  calendarPanel = createCalendarPanel(document.getElementById('panel-calendar'), {
+    getLocale: () => locale,
+  });
   bindEvents();
 
   if (params.get('preview') === '1') {
     desiredVisible = true;
     isVisible = true;
-    render(getPreviewTray());
+    if (panelParam === 'calendar') {
+      applyPanelVisibility('calendar');
+      calendarPanel.setPreviewState();
+    } else {
+      applyPanelVisibility('tray');
+      renderTray(getPreviewTray());
+    }
     return;
   }
 
@@ -419,8 +491,8 @@ async function init() {
   }
 
   const trayProvider = zebar.createProvider({ type: 'systray' });
-  trayProvider.onOutput(output => render(output));
-  if (trayProvider.output) render(trayProvider.output);
+  trayProvider.onOutput(output => renderTray(output));
+  if (trayProvider.output) renderTray(trayProvider.output);
 
   const onBlur = () => {
     const now = Date.now();
@@ -447,7 +519,7 @@ async function init() {
       await win.hide();
       desiredVisible = false;
       isVisible = false;
-      broadcastMessage({ type: 'TRAY_POPOVER_READY', open: false });
+      broadcastMessage({ type: 'POPOVER_READY', open: false, panel: activePanel });
     } catch {
       canWarmHide = false;
       await destroyPopover();
@@ -457,8 +529,9 @@ async function init() {
     desiredVisible = true;
     isVisible = true;
     shownAt = Date.now();
+    applyPanelVisibility('tray');
     triggerPopAnim();
-    broadcastMessage({ type: 'TRAY_POPOVER_READY', open: true });
+    broadcastMessage({ type: 'POPOVER_READY', open: true, panel: 'tray' });
     try { await widget?.setZOrder?.('top_most'); } catch {}
     try { await win?.setFocus?.(); } catch {}
   }
