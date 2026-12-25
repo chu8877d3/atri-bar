@@ -5,6 +5,7 @@ import {
   loadTheme,
   loadTrayPrefs,
   loadUserConfig,
+  loadUserCustomCss,
   onBroadcastMessage,
   resolveLocale,
   togglePinTrayKey,
@@ -388,6 +389,7 @@ async function init() {
   const themeParam = params.get('theme');
   applyTheme(themeParam || loadTheme());
   const cfg = await loadUserConfig();
+  loadUserCustomCss();
   locale = resolveLocale(cfg.locale);
   document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
   trayPrefs = loadTrayPrefs();

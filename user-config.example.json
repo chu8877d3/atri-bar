@@ -13,6 +13,7 @@
   "trayShowCount": false,
   "trayHideSystemIcons": false,
   "memoryDisplay": "pct",
+  "mediaShowControls": true,
   "showAdjacentWorkspaces": true,
   "gpuBatteryPollSec": 15,
   "weather": {

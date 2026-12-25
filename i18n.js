@@ -95,7 +95,8 @@ export function createStrings(locale) {
       : 'Left-click focus/min · Middle-click close · Right-click float',
     mediaSource: (idx, total) => (isZh ? `播放源 ${idx}/${total}` : `Source ${idx}/${total}`),
     mediaFocusHint: isZh ? '左键聚焦' : 'Left-click focus',
-    mediaSwitchHint: isZh ? '右键切换' : 'Right-click switch',
+    mediaSwitchHint: isZh ? '右键/滚轮切源' : 'Right-click / scroll switch',
+    mediaMiddleToggleHint: isZh ? '中键播放/暂停' : 'Middle-click play/pause',
     mediaPrev: isZh ? '上一首' : 'Previous',
     mediaNext: isZh ? '下一首' : 'Next',
     mediaPlay: isZh ? '播放' : 'Play',
@@ -107,6 +108,8 @@ export function createStrings(locale) {
     netNone: isZh ? '无网络连接' : 'No network',
     netDown: rate => (isZh ? `下载：${rate}/s` : `Down: ${rate}/s`),
     netUp: rate => (isZh ? `上传：${rate}/s` : `Up: ${rate}/s`),
+    netIp: ip => `IP: ${ip}`,
+    netClickHint: isZh ? '点击切换速率 / IP' : 'Click to cycle rate / IP',
     memTip: (usedGb, totalGb, pct) => {
       const base =
         usedGb && totalGb

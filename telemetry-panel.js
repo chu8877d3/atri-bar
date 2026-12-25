@@ -13,6 +13,7 @@ import {
 const GPU_DETAIL_STORAGE_KEY = 'minimal-tonal-bar-gpu-detail';
 const GPU_PAUSED_STORAGE_KEY = 'atri-bar-gpu-paused';
 const MEM_GB_STORAGE_KEY = 'atri-bar-mem-gb';
+const NET_VIEW_STORAGE_KEY = 'atri-bar-net-view';
 const GPU_LEADER_LOCK_KEY = 'atri-bar-gpu-leader-v1';
 const GPU_LEADER_TTL_MS = 12_000;
 const SPARK_POINTS = 12;
@@ -44,6 +45,49 @@ export function formatKeyboardLayout(rawLayout) {
   return { full: clean, badge };
 }
 
+function normalizeIpv4Entry(entry) {
+  const raw = typeof entry === 'string' ? entry : entry?.address ?? entry?.ip ?? '';
+  const stripped = String(raw).split('/')[0].trim();
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(stripped)) return '';
+  const parts = stripped.split('.').map(Number);
+  if (parts.some(n => !Number.isInteger(n) || n < 0 || n > 255)) return '';
+  return stripped;
+}
+
+function pickBestIpv4(list) {
+  if (!Array.isArray(list)) return '';
+  let fallback = '';
+  for (const item of list) {
+    const ip = normalizeIpv4Entry(item);
+    if (!ip || ip.startsWith('127.') || ip === '0.0.0.0') continue;
+    if (!ip.startsWith('169.254.')) return ip;
+    if (!fallback) fallback = ip;
+  }
+  return fallback;
+}
+
+export function extractPrimaryIpv4(net) {
+  if (!net || typeof net !== 'object') return '';
+  const fromDefault = pickBestIpv4(net.defaultInterface?.ipv4Addresses);
+  if (fromDefault) return fromDefault;
+  const interfaces = Array.isArray(net.interfaces) ? net.interfaces : [];
+  let fallback = '';
+  for (const iface of interfaces) {
+    if (!iface || iface.type === 'loopback') continue;
+    const ip = pickBestIpv4(iface.ipv4Addresses);
+    if (!ip) continue;
+    if (iface.type === 'ethernet' || iface.type === 'wifi') return ip;
+    if (!fallback) fallback = ip;
+  }
+  return fallback;
+}
+
+export function nextNetworkView(current, hasIp) {
+  const order = hasIp ? ['down', 'both', 'ip'] : ['down', 'both'];
+  const idx = order.indexOf(current);
+  return order[(idx + 1) % order.length];
+}
+
 export function createTelemetryPanel(deps) {
   let showGpuDetail = deps.loadStorage(GPU_DETAIL_STORAGE_KEY, '0') === '1';
   let gpuPaused = deps.loadStorage(GPU_PAUSED_STORAGE_KEY, '0') === '1';
@@ -52,6 +96,10 @@ export function createTelemetryPanel(deps) {
     if (saved === '1') return true;
     if (saved === '0') return false;
     return deps.getUserConfig().memoryDisplay === 'gb';
+  })();
+  let netView = (() => {
+    const saved = deps.loadStorage(NET_VIEW_STORAGE_KEY, 'down');
+    return saved === 'both' || saved === 'ip' ? saved : 'down';
   })();
 
   let cpuHistory = [];
@@ -147,21 +195,34 @@ export function createTelemetryPanel(deps) {
     const txBytes = net.traffic?.transmitted?.bytes ?? 0;
     const rxStr = formatRate(rxBytes);
     const txStr = formatRate(txBytes);
-    const speedText = rxStr ? `↓${rxStr}` : '↓0K';
-    const speedClass = rxStr ? 'net-speed' : 'net-speed idle';
+    const ipv4 = extractPrimaryIpv4(net);
+    const effectiveView = netView === 'ip' && !ipv4 ? 'down' : netView;
+    const downText = rxStr ? `↓${rxStr}` : '↓0K';
+    const upText = txStr ? `↑${txStr}` : '↑0K';
+    const downClass = rxStr ? 'net-speed' : 'net-speed idle';
+    const upClass = txStr ? 'net-speed net-up' : 'net-speed net-up idle';
 
-    const sig = `${strings.locale}|${type ?? ''}|${tag}|${strength}|${speedText}|${txStr}|${iface?.friendlyName ?? ''}`;
+    const sig = `${strings.locale}|${type ?? ''}|${tag}|${strength}|${effectiveView}|${downText}|${upText}|${ipv4}|${iface?.friendlyName ?? ''}`;
     if (el.dataset.sig === sig) return;
     el.dataset.sig = sig;
 
     const tipParts = [iface?.friendlyName || iface?.name || type || strings.netNone];
     if (gw?.ssid) tipParts.push(`SSID: ${gw.ssid} (${strength}%)`);
+    if (ipv4) tipParts.push(strings.netIp(ipv4));
     if (rxStr) tipParts.push(strings.netDown(rxStr));
     if (txStr) tipParts.push(strings.netUp(txStr));
+    tipParts.push(strings.netClickHint);
 
-    el.className = `module ${stateClass}`;
+    let detailHtml = `<span class="${downClass}">${downText}</span>`;
+    if (effectiveView === 'both') {
+      detailHtml = `<span class="${downClass}">${downText}</span><span class="${upClass}">${upText}</span>`;
+    } else if (effectiveView === 'ip' && ipv4) {
+      detailHtml = `<span class="net-ip">${escapeHtml(ipv4)}</span>`;
+    }
+
+    el.className = `module interactive ${stateClass}`;
     el.title = tipParts.join('\n');
-    el.innerHTML = `${icon}<span class="net-tag">${escapeHtml(tag)}</span><span class="${speedClass}">${speedText}</span>`;
+    el.innerHTML = `${icon}<span class="net-tag">${escapeHtml(tag)}</span>${detailHtml}`;
   }
 
   function renderMemory(output) {
@@ -585,6 +646,14 @@ export function createTelemetryPanel(deps) {
       },
       { passive: false },
     );
+
+    document.getElementById('mod-network').addEventListener('click', () => {
+      const lastOutput = deps.getLastOutput();
+      const hasIp = Boolean(extractPrimaryIpv4(lastOutput?.network));
+      netView = nextNetworkView(netView, hasIp);
+      deps.saveStorage(NET_VIEW_STORAGE_KEY, netView);
+      if (lastOutput) renderNetwork(lastOutput);
+    });
 
     document.getElementById('mod-memory').addEventListener('click', () => {
       showMemGb = !showMemGb;

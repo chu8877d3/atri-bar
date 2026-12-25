@@ -22,6 +22,34 @@ function resolveMediaSourceName(session, matchedWin) {
 export function createMediaPanel(deps) {
   let selectedMediaKey = null;
   let prevPlayingMediaKeys = new Set();
+  let lastWheelSwitchAt = 0;
+
+  function syncMediaMarquee(capsule) {
+    const textEl = capsule?.querySelector('.media-text');
+    if (!textEl) return;
+    const overflow = Math.ceil(textEl.scrollWidth - textEl.clientWidth);
+    if (overflow > 2) {
+      const duration = Math.max(3.2, Math.min(12, +(overflow / 28 + 1.8).toFixed(2)));
+      textEl.style.setProperty('--marquee-shift', `-${overflow}px`);
+      textEl.style.setProperty('--marquee-duration', `${duration}s`);
+      textEl.classList.add('is-overflow');
+    } else {
+      textEl.style.removeProperty('--marquee-shift');
+      textEl.style.removeProperty('--marquee-duration');
+      textEl.classList.remove('is-overflow');
+    }
+  }
+
+  function cycleMediaSession(step) {
+    const lastOutput = deps.getLastOutput();
+    if (!lastOutput?.media) return;
+    const sessions = getValidMediaSessions(lastOutput.media);
+    if (sessions.length <= 1) return;
+    const curIdx = sessions.findIndex(s => getMediaSessionKey(s) === selectedMediaKey);
+    const nextIdx = curIdx >= 0 ? (curIdx + step + sessions.length) % sessions.length : 0;
+    selectedMediaKey = getMediaSessionKey(sessions[nextIdx]);
+    render(lastOutput);
+  }
 
   function render(output) {
     const modules = deps.getUserConfig().modules ?? {};
@@ -90,33 +118,42 @@ export function createMediaPanel(deps) {
       : sessions.length > 1
         ? strings.mediaSource(sessionIdx + 1, sessions.length)
         : '';
+    const showControls = deps.getUserConfig().mediaShowControls !== false;
     const hintParts = [];
     if (sourceWin) hintParts.push(strings.mediaFocusHint);
+    if (!showControls) hintParts.push(strings.mediaMiddleToggleHint);
     if (sessions.length > 1) hintParts.push(strings.mediaSwitchHint);
     const secondLine = [sourceHeader, ...hintParts].filter(Boolean).join(' · ');
     const tip = secondLine ? `${label}\n${secondLine}` : label;
     const sourceWinId = sourceWin?.id ?? '';
-    const sig = `${strings.locale}|smtc|${selectedMediaKey}|${label}|${isPlaying ? 1 : 0}|${sessionIdx}/${sessions.length}|${sourceName}|${sourceWinId}`;
+    const sig = `${strings.locale}|smtc|${selectedMediaKey}|${label}|${isPlaying ? 1 : 0}|${sessionIdx}/${sessions.length}|${sourceName}|${sourceWinId}|${showControls ? 1 : 0}`;
 
     if (capsule.dataset.sig !== sig) {
       capsule.dataset.sig = sig;
-      capsule.className = sourceWinId ? 'media-capsule can-focus' : 'media-capsule';
+      const classes = ['media-capsule'];
+      if (sourceWinId) classes.push('can-focus');
+      if (!showControls) classes.push('no-controls');
+      capsule.className = classes.join(' ');
       capsule.dataset.sessionId = sessionId;
       if (sourceWinId) capsule.dataset.playerWinId = sourceWinId;
       else delete capsule.dataset.playerWinId;
       const playingClass = isPlaying ? 'playing' : '';
       const playBtnIcon = isPlaying ? ICONS.pause : ICONS.play;
       const playBtnTitle = isPlaying ? strings.mediaPause : strings.mediaPlay;
-
-      capsule.innerHTML = `
-        <span class="eq-bars ${playingClass}" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span class="media-text" title="${escapeHtml(tip)}">${escapeHtml(label)}</span>
+      const actionsHtml = showControls
+        ? `
         <span class="media-actions">
           <button type="button" class="media-btn" data-media="prev" title="${escapeHtml(strings.mediaPrev)}">${ICONS.prev}</button>
           <button type="button" class="media-btn" data-media="toggle" title="${escapeHtml(playBtnTitle)}">${playBtnIcon}</button>
           <button type="button" class="media-btn" data-media="next" title="${escapeHtml(strings.mediaNext)}">${ICONS.next}</button>
-        </span>
+        </span>`
+        : '';
+
+      capsule.innerHTML = `
+        <span class="eq-bars ${playingClass}" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="media-text" title="${escapeHtml(tip)}"><span class="media-marquee">${escapeHtml(label)}</span></span>${actionsHtml}
       `;
+      requestAnimationFrame(() => syncMediaMarquee(capsule));
     }
     capsule.classList.remove('hidden');
     divider.classList.toggle('hidden', modules.clock === false);
@@ -156,17 +193,40 @@ export function createMediaPanel(deps) {
       }
     });
 
-    mediaCapsuleEl.addEventListener('contextmenu', e => {
-      e.preventDefault();
+    mediaCapsuleEl.addEventListener('mouseenter', () => {
+      syncMediaMarquee(mediaCapsuleEl);
+    });
+
+    mediaCapsuleEl.addEventListener('auxclick', e => {
+      if (e.button !== 1) return;
       const lastOutput = deps.getLastOutput();
       if (!lastOutput?.media) return;
-      const sessions = getValidMediaSessions(lastOutput.media);
-      if (sessions.length <= 1) return;
-      const curIdx = sessions.findIndex(s => getMediaSessionKey(s) === selectedMediaKey);
-      const nextIdx = curIdx >= 0 ? (curIdx + 1) % sessions.length : 0;
-      selectedMediaKey = getMediaSessionKey(sessions[nextIdx]);
-      render(lastOutput);
+      e.preventDefault();
+      const sessionId = e.currentTarget.dataset.sessionId;
+      const args = sessionId ? { sessionId } : undefined;
+      lastOutput.media.togglePlayPause?.(args);
     });
+
+    mediaCapsuleEl.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      cycleMediaSession(1);
+    });
+
+    mediaCapsuleEl.addEventListener(
+      'wheel',
+      e => {
+        const lastOutput = deps.getLastOutput();
+        if (!lastOutput?.media) return;
+        const sessions = getValidMediaSessions(lastOutput.media);
+        if (sessions.length <= 1) return;
+        e.preventDefault();
+        const now = Date.now();
+        if (now - lastWheelSwitchAt < 140) return;
+        lastWheelSwitchAt = now;
+        cycleMediaSession(e.deltaY > 0 ? 1 : -1);
+      },
+      { passive: false },
+    );
   }
 
   return { render, bindEvents };
