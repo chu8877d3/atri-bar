@@ -617,6 +617,9 @@ function renderSystray(output) {
   }
 }
 
+let selectedMediaKey = null;
+let prevPlayingMediaKeys = new Set();
+
 function getMediaSessionKey(session) {
   if (!session) return '';
   if (typeof session.sessionId === 'string' && session.sessionId) return session.sessionId;
@@ -648,6 +651,8 @@ function renderMedia(output) {
   const divider = document.getElementById('divider-media');
 
   if (sessions.length === 0) {
+    selectedMediaKey = null;
+    prevPlayingMediaKeys.clear();
     capsule.dataset.sig = '';
     delete capsule.dataset.sessionId;
     capsule.classList.add('hidden');
@@ -655,18 +660,38 @@ function renderMedia(output) {
     return;
   }
 
-  const currentKey = getMediaSessionKey(media?.currentSession);
-  const currentInList = currentKey ? sessions.find(s => getMediaSessionKey(s) === currentKey) : null;
-  const smtcSession =
-    (currentInList?.isPlaying ? currentInList : null) ??
-    sessions.find(s => s.isPlaying) ??
-    currentInList ??
-    sessions[0];
+  const newlyPlaying = sessions.find(s => s.isPlaying && !prevPlayingMediaKeys.has(getMediaSessionKey(s)));
+  const currentSelected = selectedMediaKey
+    ? sessions.find(s => getMediaSessionKey(s) === selectedMediaKey)
+    : null;
 
+  let smtcSession = null;
+  if (newlyPlaying) {
+    smtcSession = newlyPlaying;
+  } else if (currentSelected) {
+    smtcSession = currentSelected;
+  } else {
+    const currentKey = getMediaSessionKey(media?.currentSession);
+    const currentInList = currentKey ? sessions.find(s => getMediaSessionKey(s) === currentKey) : null;
+    smtcSession =
+      (currentInList?.isPlaying ? currentInList : null) ??
+      sessions.find(s => s.isPlaying) ??
+      currentInList ??
+      sessions[0];
+  }
+
+  selectedMediaKey = getMediaSessionKey(smtcSession);
+  prevPlayingMediaKeys = new Set(sessions.filter(s => s.isPlaying).map(getMediaSessionKey));
+
+  const sessionIdx = sessions.findIndex(s => getMediaSessionKey(s) === selectedMediaKey);
   const label = [smtcSession.title, smtcSession.artist].filter(Boolean).join(' · ');
   const isPlaying = Boolean(smtcSession.isPlaying);
   const sessionId = typeof smtcSession.sessionId === 'string' ? smtcSession.sessionId : '';
-  const sig = `smtc|${sessionId}|${label}|${isPlaying ? 1 : 0}`;
+  const tip =
+    sessions.length > 1
+      ? `${label}\nSource ${sessionIdx + 1}/${sessions.length} · Right-click to switch`
+      : label;
+  const sig = `smtc|${selectedMediaKey}|${label}|${isPlaying ? 1 : 0}|${sessionIdx}/${sessions.length}`;
   if (capsule.dataset.sig !== sig) {
     capsule.dataset.sig = sig;
     capsule.className = 'media-capsule';
@@ -677,7 +702,7 @@ function renderMedia(output) {
 
     capsule.innerHTML = `
       <span class="eq-bars ${playingClass}" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span class="media-text" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
+      <span class="media-text" title="${escapeHtml(tip)}">${escapeHtml(label)}</span>
       <span class="media-actions">
         <button type="button" class="media-btn" data-media="prev" title="Previous">${ICONS.prev}</button>
         <button type="button" class="media-btn" data-media="toggle" title="${playBtnTitle}">${playBtnIcon}</button>
@@ -1322,7 +1347,8 @@ function bindEvents() {
     { passive: false },
   );
 
-  document.getElementById('media-capsule').addEventListener('click', e => {
+  const mediaCapsuleEl = document.getElementById('media-capsule');
+  mediaCapsuleEl.addEventListener('click', e => {
     const btn = e.target.closest('[data-media]');
     if (!btn || !lastOutput?.media) return;
     const action = btn.dataset.media;
@@ -1331,6 +1357,17 @@ function bindEvents() {
     if (action === 'prev') lastOutput.media.previous?.(args);
     if (action === 'toggle') lastOutput.media.togglePlayPause?.(args);
     if (action === 'next') lastOutput.media.next?.(args);
+  });
+
+  mediaCapsuleEl.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (!lastOutput?.media) return;
+    const sessions = getValidMediaSessions(lastOutput.media);
+    if (sessions.length <= 1) return;
+    const curIdx = sessions.findIndex(s => getMediaSessionKey(s) === selectedMediaKey);
+    const nextIdx = curIdx >= 0 ? (curIdx + 1) % sessions.length : 0;
+    selectedMediaKey = getMediaSessionKey(sessions[nextIdx]);
+    renderMedia(lastOutput);
   });
 
   const toggleBtn = document.getElementById('btn-tray-toggle');
