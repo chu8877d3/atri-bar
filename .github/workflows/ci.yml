@@ -1,0 +1,100 @@
+name: Validate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check JavaScript syntax
+        run: |
+          set -euo pipefail
+          while IFS= read -r file; do
+            echo "Checking $file"
+            node --check "$file"
+          done < <(git ls-files '*.js' '*.mjs')
+
+      - name: Check JSON manifests and guardrails
+        run: |
+          node - <<'EOF'
+          const fs = require('node:fs');
+          const { execSync } = require('node:child_process');
+
+          // 1. Ensure personal local config files are never tracked.
+          const leaked = execSync('git ls-files user-config.json user-apps.json', { encoding: 'utf8' }).trim();
+          if (leaked) {
+            throw new Error(`Personal config files must remain untracked:\n${leaked}`);
+          }
+
+          // 2. Validate JSON files.
+          const zpack = JSON.parse(fs.readFileSync('zpack.json', 'utf8'));
+          const exampleCfg = JSON.parse(fs.readFileSync('user-config.example.json', 'utf8'));
+          if (!zpack.name || !zpack.version || !Array.isArray(zpack.widgets) || zpack.widgets.length === 0) {
+            throw new Error('zpack.json is missing required fields (name, version, widgets).');
+          }
+          if (typeof exampleCfg !== 'object' || exampleCfg === null) {
+            throw new Error('user-config.example.json must be a JSON object.');
+          }
+
+          // 3. Verify referenced preview images, widget HTML paths, and shell command regexes.
+          for (const img of zpack.previewImages || []) {
+            if (!fs.existsSync(img)) {
+              throw new Error(`Missing preview image referenced in zpack.json: ${img}`);
+            }
+          }
+          for (const widget of zpack.widgets) {
+            if (!widget.htmlPath || !fs.existsSync(widget.htmlPath)) {
+              throw new Error(`Missing widget htmlPath in zpack.json: ${widget.htmlPath}`);
+            }
+            for (const cmd of widget.privileges?.shellCommands || []) {
+              if (!cmd.program || !cmd.argsRegex) {
+                throw new Error(`Incomplete shellCommand privilege in widget ${widget.name}`);
+              }
+              new RegExp(cmd.argsRegex);
+            }
+          }
+
+          // 4. Prevent accidental runtime CDN imports outside vendor/.
+          const trackedWebFiles = execSync("git ls-files '*.html' '*.js' '*.css'", { encoding: 'utf8' })
+            .split(/\r?\n/)
+            .filter((f) => f && !f.startsWith('vendor/'));
+          const cdnPattern = /https?:\/\/(?:esm\.sh|cdn\.jsdelivr\.net|unpkg\.com)\b/i;
+          for (const file of trackedWebFiles) {
+            const content = fs.readFileSync(file, 'utf8');
+            if (cdnPattern.test(content)) {
+              throw new Error(`Unexpected external CDN URL found in ${file}`);
+            }
+          }
+
+          console.log('Manifest, syntax, and guardrail checks passed.');
+          EOF
+
+      - name: Check PowerShell script syntax
+        shell: pwsh
+        run: |
+          $files = git ls-files '*.ps1'
+          foreach ($file in $files) {
+            Write-Host "Parsing $file"
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.ToString() }
+              exit 1
+            }
+          }
