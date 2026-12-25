@@ -38,7 +38,7 @@ const {
 const { createStrings } = await import('../i18n.js');
 const { formatRate, formatDurationMs, buildSparkPaths, escapeHtml, renderBrandIcon } = await import('../ui-icons.js');
 const { collectWindows, buildDisplayWorkspaces } = await import('../wm-panel.js');
-const { parseNvidiaLine, formatKeyboardLayout } = await import('../telemetry-panel.js');
+const { parseNvidiaLine, formatKeyboardLayout, extractPrimaryIpv4, nextNetworkView } = await import('../telemetry-panel.js');
 
 const {
   resolveApp,
@@ -55,6 +55,7 @@ const {
   isDarkTheme,
   getThemeCycle,
   loadUserConfig,
+  loadUserCustomCss,
   loadTrayMode,
   saveTrayMode,
   loadTrayPrefs,
@@ -391,4 +392,46 @@ test('themes, brandIcon, autoTheme, modules, and keyboard layout behave cleanly'
   assert.deepEqual(formatKeyboardLayout('en-US\u0000\u0000'), { full: 'en-US', badge: 'EN' });
   assert.deepEqual(formatKeyboardLayout('zh-CN'), { full: 'zh-CN', badge: 'ZH' });
   assert.deepEqual(formatKeyboardLayout(''), { full: '', badge: '' });
+});
+
+test('Phase 1: mediaShowControls, network views/IP extraction, and user-custom.css guards', async () => {
+  assert.equal(DEFAULT_CONFIG.mediaShowControls, true);
+  assert.equal(sanitizeConfig({ mediaShowControls: false }).mediaShowControls, false);
+  assert.equal(sanitizeConfig({ mediaShowControls: 'yes' }).mediaShowControls, true);
+
+  assert.equal(
+    extractPrimaryIpv4({
+      defaultInterface: { ipv4Addresses: ['127.0.0.1', '169.254.10.2', '192.168.1.42/24'] },
+    }),
+    '192.168.1.42',
+  );
+  assert.equal(
+    extractPrimaryIpv4({
+      defaultInterface: { ipv4Addresses: [] },
+      interfaces: [
+        { type: 'loopback', ipv4Addresses: ['127.0.0.1'] },
+        { type: 'wifi', ipv4Addresses: [{ address: '10.0.0.8' }] },
+      ],
+    }),
+    '10.0.0.8',
+  );
+  assert.equal(extractPrimaryIpv4({ defaultInterface: { ipv4Addresses: ['999.1.1.1'] } }), '');
+
+  assert.equal(nextNetworkView('down', true), 'both');
+  assert.equal(nextNetworkView('both', true), 'ip');
+  assert.equal(nextNetworkView('ip', true), 'down');
+  assert.equal(nextNetworkView('both', false), 'down');
+
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const gitignore = fs.readFileSync(path.join(rootDir, '.gitignore'), 'utf8');
+  assert.match(gitignore, /^user-custom\.css$/m);
+  const publishYml = fs.readFileSync(path.join(rootDir, '.github', 'workflows', 'publish.yml'), 'utf8');
+  assert.match(publishYml, /user-custom\.css/);
+  const zpack = JSON.parse(fs.readFileSync(path.join(rootDir, 'zpack.json'), 'utf8'));
+  for (const w of zpack.widgets) {
+    assert.ok((w.includeFiles || []).includes('*.css'), `widget ${w.name} must allowlist *.css for user-custom.css`);
+  }
+
+  // loadUserCustomCss returns false cleanly in non-DOM Node environment.
+  assert.equal(await loadUserCustomCss(), false);
 });

@@ -67,6 +67,7 @@ export const DEFAULT_CONFIG = {
   trayShowCount: false,
   trayHideSystemIcons: false,
   memoryDisplay: 'pct',
+  mediaShowControls: true,
   showAdjacentWorkspaces: true,
   gpuBatteryPollSec: 15,
   weather: {
@@ -180,6 +181,7 @@ export function sanitizeConfig(raw) {
     trayShowCount: Boolean(cfg.trayShowCount),
     trayHideSystemIcons: Boolean(cfg.trayHideSystemIcons),
     memoryDisplay: cfg.memoryDisplay === 'gb' ? 'gb' : 'pct',
+    mediaShowControls: cfg.mediaShowControls !== false,
     showAdjacentWorkspaces: cfg.showAdjacentWorkspaces !== false,
     gpuBatteryPollSec:
       Number.isFinite(cfg.gpuBatteryPollSec) && cfg.gpuBatteryPollSec >= 3
@@ -221,6 +223,7 @@ export async function loadUserConfig() {
             trayShowCount: cachedUserConfig.trayShowCount,
             trayHideSystemIcons: cachedUserConfig.trayHideSystemIcons,
             memoryDisplay: cachedUserConfig.memoryDisplay,
+            mediaShowControls: cachedUserConfig.mediaShowControls,
             showAdjacentWorkspaces: cachedUserConfig.showAdjacentWorkspaces,
             gpuBatteryPollSec: cachedUserConfig.gpuBatteryPollSec,
             weather: cachedUserConfig.weather,
@@ -251,6 +254,26 @@ export async function loadUserConfig() {
     }
   }
   return cachedUserConfig;
+}
+
+export async function loadUserCustomCss() {
+  if (typeof document === 'undefined' || typeof fetch !== 'function') return false;
+  try {
+    const res = await fetch('./user-custom.css', { cache: 'no-store' });
+    if (!res.ok) return false;
+    const css = await res.text();
+    if (!css.trim()) return false;
+    let styleEl = document.getElementById('user-custom-css');
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'user-custom-css';
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = css;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function loadTrayMode(defaultMode = 'popover') {

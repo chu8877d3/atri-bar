@@ -12,6 +12,7 @@ import {
   loadTrayMode,
   loadTrayPrefs,
   loadUserConfig,
+  loadUserCustomCss,
   onBroadcastMessage,
   resolveLocale,
   saveTheme,
@@ -301,6 +302,7 @@ function getPreviewOutput() {
       defaultInterface: {
         type: 'proprietary_virtual',
         friendlyName: 'Meta Tunnel',
+        ipv4Addresses: ['192.168.1.42'],
       },
       defaultGateway: null,
       traffic: {
@@ -334,6 +336,7 @@ async function init() {
   applyAppearance(densityParam || autoCompact, fontParam || userConfig.font);
 
   userConfig = await loadUserConfig();
+  loadUserCustomCss();
   applyLocale(resolveLocale(localeParam || userConfig.locale));
   const resolvedDensity =
     densityParam || (window.innerHeight > 0 && window.innerHeight <= 48 ? 'compact' : userConfig.density);

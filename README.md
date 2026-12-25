@@ -11,7 +11,7 @@ A floating top bar for Windows 11, built with **Zebar v3**. Works standalone, or
 - **6 themes & 2 layouts**: 3 light (`CLOUD`, `SAKURA`, `MATCHA`) and 3 dark (`MIDNIGHT`, `TWILIGHT`, `OBSIDIAN`) themes, optional custom `themeCycle`, `autoTheme` following Windows light/dark mode, customizable left `brandIcon`, and independent layout density (`regular` / `compact`) and numeral font (`mono` / `sans`) options.
 - **Dual-mode system tray**: Switch between a floating icon grid and an in-bar horizontal drawer by right-clicking the tray button (`⌄`). Middle-click any tray icon to pin up to 4 icons to the bar.
 - **System monitors**: CPU, memory (click `MEM` to toggle `%` and used `GB`), NVIDIA GPU via `nvidia-smi` (auto-hides if unavailable; right-click to pause), battery, network, and weather.
-- **Media controls**: Reads Windows SMTC sessions with playback controls, left-click to focus the source window (when using GlazeWM and a matching window is found), and right-click to cycle between active media sources. Make sure SMTC is enabled in your media player.
+- **Media controls**: Reads Windows SMTC sessions with optional playback buttons (`mediaShowControls`), hover marquee for long track titles, left-click to focus the source window (when using GlazeWM and a matching window is found), middle-click to play/pause, and right-click or scroll wheel to cycle between active media sources. Make sure SMTC is enabled in your media player.
 - **Localization & custom apps**: Follows system language (`zh` / `en`) for weekdays, common built-in app names, and tooltips; supports per-process display name and icon overrides in `user-config.json`.
 - **Bundled assets**: Inline SVG icons (no Nerd Font required) and locally bundled `zebar@3.3.1` SDK so the bar starts without external CDN requests (weather data still requires network access).
 
@@ -69,6 +69,7 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
   "trayShowCount": false,
   "trayHideSystemIcons": false,
   "memoryDisplay": "pct",
+  "mediaShowControls": true,
   "showAdjacentWorkspaces": true,
   "gpuBatteryPollSec": 15,
   "weather": {
@@ -100,6 +101,7 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
 | `trayShowCount` | `true` \| `false` | `false` | Show overflow icon count next to the tray button |
 | `trayHideSystemIcons` | `true` \| `false` | `false` | Hide duplicate Windows volume, battery, and network tray icons |
 | `memoryDisplay` | `"pct"` \| `"gb"` | `"pct"` | Default memory unit (`%` or used `GB`; also clickable on the bar) |
+| `mediaShowControls` | `true` \| `false` | `true` | Show prev/play/next buttons on the media capsule (middle-click still toggles play/pause when hidden) |
 | `showAdjacentWorkspaces` | `true` \| `false` | `true` | Show immediate empty neighbor workspaces (`N - 1`, `N + 1`) for mouse-only navigation |
 | `gpuBatteryPollSec` | `3`–`120` | `15` | `nvidia-smi` polling interval in seconds while on battery |
 | `weather` | object | `{ enabled: true, latitude: null, longitude: null }` | Pass optional fixed coordinates directly to Zebar's weather provider (leave `null` for IP geolocation, or set `enabled: false` to disable) |
@@ -107,6 +109,8 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
 | `apps` | object | `{}` | Per-process display name and `icon` override |
 
 Available `icon` keys: `ai`, `code`, `terminal`, `browser`, `chat`, `folder`, `media`, `game`, `doc`, `shield`, `creative`, `settings`, `default`.
+
+You can also add a gitignored `user-custom.css` file in the `atri-bar` directory to override CSS variables or styles locally without conflicting with updates.
 
 ### GlazeWM Top Gap
 
@@ -124,9 +128,10 @@ Without GlazeWM, select the `standalone` or `standalone-compact` preset in Zebar
 - **Left brand icon**: Left-click to cycle themes; scroll wheel for previous/next; right-click to toggle between your `light` and `dark` themes.
 - **Workspaces**: Click to focus; scroll wheel to switch active workspaces.
 - **Window list**: Left-click to focus or minimize; middle-click to close; right-click to toggle centered floating.
-- **Media & clock**: Click clock to toggle seconds; click media title to focus its source window; right-click the media capsule to switch between active SMTC sources.
+- **Media & clock**: Click clock to toggle seconds; click media title to focus its source window; hover long titles to scroll; middle-click to play/pause; right-click or scroll wheel on the media capsule to switch between active SMTC sources.
 - **System tray (`⌄`)**: Left-click to toggle; right-click `⌄` to switch between floating popover and inline drawer; middle-click any tray icon to pin/unpin (up to 4).
 - **Audio**: Click to mute; scroll wheel to adjust volume.
+- **Network**: Click to cycle between download rate, download + upload rate, and local IPv4 address.
 - **Memory (`MEM`)**: Click to toggle `%` and used `GB`.
 - **GPU**: Click to toggle temperature; right-click to pause or resume polling.
 
