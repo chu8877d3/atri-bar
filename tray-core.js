@@ -75,6 +75,7 @@ export const DEFAULT_CONFIG = {
   memoryDisplay: 'pct',
   mediaShowControls: true,
   showAdjacentWorkspaces: true,
+  windowListPush: true,
   gpuBatteryPollSec: 15,
   weather: {
     enabled: true,
@@ -223,6 +224,7 @@ export function sanitizeConfig(raw) {
     memoryDisplay: cfg.memoryDisplay === 'gb' ? 'gb' : 'pct',
     mediaShowControls: cfg.mediaShowControls !== false,
     showAdjacentWorkspaces: cfg.showAdjacentWorkspaces !== false,
+    windowListPush: cfg.windowListPush !== false,
     gpuBatteryPollSec:
       Number.isFinite(cfg.gpuBatteryPollSec) && cfg.gpuBatteryPollSec >= 3
         ? Math.min(120, Math.round(cfg.gpuBatteryPollSec))
@@ -267,6 +269,7 @@ export async function loadUserConfig() {
             memoryDisplay: cachedUserConfig.memoryDisplay,
             mediaShowControls: cachedUserConfig.mediaShowControls,
             showAdjacentWorkspaces: cachedUserConfig.showAdjacentWorkspaces,
+            windowListPush: cachedUserConfig.windowListPush,
             gpuBatteryPollSec: cachedUserConfig.gpuBatteryPollSec,
             weather: cachedUserConfig.weather,
             modules: cachedUserConfig.modules,

@@ -136,11 +136,12 @@ export function createPopoverBridge(deps) {
 
   async function showPending() {
     const req = pendingShow;
-    pendingShow = null;
     if (!req) return;
     const size = typeof req.getSize === 'function' ? req.getSize() : req.size;
     const anchorEl = typeof req.getAnchorEl === 'function' ? req.getAnchorEl() : req.anchorEl;
     const pos = await computeAnchor(anchorEl, size);
+    if (pendingShow !== req) return;
+    pendingShow = null;
     broadcastMessage({
       type: 'SHOW_POPOVER',
       panel: req.panel,
@@ -161,28 +162,16 @@ export function createPopoverBridge(deps) {
       return;
     }
 
-    const req = { panel, getAnchorEl, getSize };
-    if (popoverAlive) {
-      const size = typeof getSize === 'function' ? getSize() : getSize;
-      const anchorEl = typeof getAnchorEl === 'function' ? getAnchorEl() : getAnchorEl;
-      const pos = await computeAnchor(anchorEl, size);
-      broadcastMessage({
-        type: 'SHOW_POPOVER',
-        panel,
-        ...pos,
-      });
-      return;
-    }
-
-    pendingShow = req;
+    pendingShow = { panel, getAnchorEl, getSize };
+    if (popoverAlive) return showPending();
     if (prewarmInFlight) return;
     await prewarm(true);
   }
 
   function hideIfOpen(panel = null) {
+    if (!panel || pendingShow?.panel === panel) pendingShow = null;
     if (!openPanel) return;
     if (panel && openPanel !== panel) return;
-    pendingShow = null;
     broadcastMessage({ type: 'HIDE_POPOVER', barId: deps.barId });
   }
 

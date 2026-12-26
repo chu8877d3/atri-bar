@@ -76,6 +76,7 @@ button:focus-visible {
 
 .app {
   position: relative;
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
@@ -114,9 +115,8 @@ body.ready .island {
   padding-right: 6px;
 }
 
-.island.left.win-expanded,
-.island.left.win-collapsing {
-  max-width: none;
+.island.left.win-push {
+  max-width: 100cqw;
   z-index: 6;
 }
 
@@ -134,6 +134,7 @@ body[data-density='compact'] .island.center {
 }
 
 .island.right {
+  grid-column: 3;
   justify-self: end;
   max-width: 100%;
   gap: 3px;
@@ -162,6 +163,7 @@ body[data-density='compact'] .sep {
 
 .win-btn {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   width: var(--pill-height);
@@ -422,7 +424,6 @@ body[data-density='compact'] .icon-btn .svg-icon {
   max-width: 390px;
   overflow-x: auto;
   scrollbar-width: none;
-  transition: max-width 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body[data-density='compact'] .window-list {
@@ -434,9 +435,9 @@ body[data-density='compact'] .window-list {
   display: none;
 }
 
+.island.left.win-expanded .window-list,
 .island.left.win-expanded .win-item {
   max-width: none;
-  flex-shrink: 0;
 }
 
 .win-expand-btn {
@@ -497,7 +498,7 @@ body[data-density='compact'] .window-list {
   align-items: center;
   gap: 5px;
   min-width: 44px;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   max-width: var(--win-max-w, 168px);
   height: var(--pill-height);
   padding: 0 9px 0 7px;
@@ -532,7 +533,6 @@ body[data-density='compact'] .win-item .svg-icon {
 }
 
 .win-item.focused {
-  flex-shrink: 0;
   background: var(--blush-soft);
   color: var(--text);
 }
@@ -1301,6 +1301,34 @@ body[data-density='compact'] .gpu-extra {
   }
   .net-tag {
     max-width: 48px;
+  }
+}
+
+@media (max-width: 1250px) {
+  .app:has(.window-list:not(.hidden)) {
+    grid-template-columns: minmax(204px, 1fr) auto minmax(0, max-content);
+  }
+  .app:has(.window-list:not(.hidden)) .island.right {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .island.left:has(.window-list:not(.hidden)) .workspaces {
+    max-width: clamp(48px, 100% - 150px, 196px);
+  }
+}
+
+@media (max-width: 1120px) {
+  .app:has(.window-list:not(.hidden)) .media-capsule {
+    max-width: 106px;
+  }
+  .app:has(.window-list:not(.hidden)) .module {
+    padding-inline: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.ready .island {
+    transition-property: background, box-shadow;
   }
 }
 

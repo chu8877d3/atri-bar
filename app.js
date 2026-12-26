@@ -97,7 +97,7 @@ const trayController = createTrayController({
 });
 const wmPanel = createWmPanel({
   ...sharedDeps,
-  onWindowFocusChanged: () => popoverBridge.hideIfOpen(),
+  hidePopover: () => popoverBridge.hideIfOpen(),
 });
 const mediaPanel = createMediaPanel(sharedDeps);
 const telemetryPanel = createTelemetryPanel({

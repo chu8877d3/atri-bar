@@ -415,6 +415,8 @@ test('themes, brandIcon, autoTheme, modules, and keyboard layout behave cleanly'
 
 test('Phase 1: mediaShowControls, network views/IP extraction, and user-custom.css guards', async () => {
   assert.equal(DEFAULT_CONFIG.mediaShowControls, true);
+  assert.equal(DEFAULT_CONFIG.windowListPush, true);
+  assert.equal(sanitizeConfig({ windowListPush: false }).windowListPush, false);
   assert.equal(sanitizeConfig({ mediaShowControls: false }).mediaShowControls, false);
   assert.equal(sanitizeConfig({ mediaShowControls: 'yes' }).mediaShowControls, true);
 

@@ -73,6 +73,7 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
   "memoryDisplay": "pct",
   "mediaShowControls": true,
   "showAdjacentWorkspaces": true,
+  "windowListPush": true,
   "gpuBatteryPollSec": 15,
   "weather": {
     "enabled": true,
@@ -100,6 +101,7 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 - `memoryDisplay`：内存默认显示 `"pct"`（百分比）或 `"gb"`（已用 GB），点击顶栏 `MEM` 也可切换。
 - `mediaShowControls`：是否在媒体胶囊显示上一首/播放/下一首按钮（默认 `true`，隐藏后仍可中键播放/暂停）。
 - `showAdjacentWorkspaces`：是否在当前数字工作区左右显示紧邻的空工作区（默认 `true`）。
+- `windowListPush` 默认开启。展开窗口标题时，时钟和右侧状态栏会向右移，空间不足时可能移出屏幕。设为 `false` 可以让它们留在原位。
 - `gpuBatteryPollSec`：离电状态下 `nvidia-smi` 的轮询间隔秒数（默认 `15`）。
 - `weather`：透传给 Zebar 天气模块的设置（`enabled` 控制开关；`latitude`/`longitude` 留 `null` 走默认 IP 定位，填写数字坐标可避免代理导致位置漂移）。
 - `modules`：按模块控制显隐（`workspaces` / `windowList` / `media` / `clock` / `systray` / `audio` / `network` / `memory` / `cpu` / `gpu` / `battery` / `weather` 默认开启，`keyboard` 键盘布局默认关闭）。
@@ -124,7 +126,7 @@ git -C "$env:USERPROFILE\.glzr\zebar\atri-bar" pull
 
 - **左侧标识图标**：左键打开主题选择器；右键昼夜互切；滚轮前后翻切主题。
 - **工作区**：左键切换；滚轮翻页。
-- **窗口列表**：左键聚焦或最小化；右键切换居中浮动；中键关闭。
+- **窗口列表** 左键聚焦或最小化，右键切换居中浮动，中键关闭。窗口放不下时，用滚轮左右翻看，或点 `›` 查看完整标题。切换工作区后自动收起。
 - **媒体与时钟**：左键时钟打开月历与专注计时；右键时钟开关秒数；中键时钟直接启停计时。左键歌名聚焦来源窗口；长歌名悬停自动滚动；右键或滚轮切换 SMTC 播放源；中键播放/暂停。
 - **系统托盘（`⌄`）**：左键展开或收起；右键 `⌄` 切换悬浮面板与顶栏内展开；对图标左键打开、右键弹出原生菜单、中键固定到顶栏（最多 4 个）。
 - **音量**：左键打开多设备与麦克风混音面板；右键静音输出；中键静音默认麦克风；滚轮调节音量。
