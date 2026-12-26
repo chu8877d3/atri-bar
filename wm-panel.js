@@ -73,7 +73,207 @@ export function createWmPanel(deps) {
   let windowById = new Map();
   let lastGlazeWmRef = null;
   let lastFocusedWinId = null;
+  let lastRevealedWinId = null;
+  let lastActiveWsName = null;
+  let winExpanded = false;
+  let expandFadeTimer = null;
+  let scrollTarget = null;
+  let scrollRafId = 0;
+  let scrollLastTime = 0;
   const closedWindowIds = new Set();
+
+  function getCollapsedMaxWidth() {
+    return deps.getDensity() === 'compact' ? 300 : 390;
+  }
+
+  function applyIslandPush(centerPush, rightPush) {
+    const centerIsland = document.getElementById('island-center');
+    const rightIsland = document.getElementById('island-right');
+    if (centerIsland) {
+      centerIsland.style.transform = centerPush > 0 ? `translateX(${centerPush}px)` : '';
+    }
+    if (rightIsland) {
+      rightIsland.style.transform = rightPush > 0 ? `translateX(${rightPush}px)` : '';
+    }
+  }
+
+  function updateExpandButtonVisibility(listEl) {
+    const expandBtn = document.getElementById('btn-win-expand');
+    if (!expandBtn || !listEl) return;
+    if (!expandBtn.dataset.iconReady) {
+      expandBtn.dataset.iconReady = '1';
+      expandBtn.innerHTML = ICONS.chevronLeft;
+    }
+    const isOverflowing = listEl.scrollWidth > listEl.clientWidth + 1;
+    const shouldShow = winExpanded || isOverflowing;
+    expandBtn.classList.toggle('hidden', !shouldShow);
+    const isZh = deps.getStrings().locale === 'zh';
+    expandBtn.title = winExpanded
+      ? isZh ? '收起窗口列表' : 'Collapse window list'
+      : isZh ? '展开全部窗口标题' : 'Expand all window titles';
+  }
+
+  function updateWindowListFades(listEl) {
+    if (!listEl) return;
+    const maxScroll = listEl.scrollWidth - listEl.clientWidth;
+    listEl.classList.toggle('fade-left', listEl.scrollLeft > 2);
+    listEl.classList.toggle('fade-right', maxScroll > 2 && listEl.scrollLeft < maxScroll - 2);
+    updateExpandButtonVisibility(listEl);
+  }
+
+  function layoutExpandedWindowList(animateFromCurrent = false) {
+    const appEl = document.querySelector('.app');
+    const leftIsland = document.getElementById('island-left');
+    const centerIsland = document.getElementById('island-center');
+    const rightIsland = document.getElementById('island-right');
+    const listEl = document.getElementById('window-list');
+    const expandBtn = document.getElementById('btn-win-expand');
+    if (!appEl || !leftIsland || !listEl || !expandBtn) return;
+
+    if (!winExpanded) {
+      leftIsland.classList.remove('win-expanded');
+      leftIsland.classList.add('win-collapsing');
+      listEl.style.maxWidth = '';
+      applyIslandPush(0, 0);
+      clearTimeout(expandFadeTimer);
+      expandFadeTimer = setTimeout(() => {
+        leftIsland.classList.remove('win-collapsing');
+        updateWindowListFades(listEl);
+      }, 280);
+      return;
+    }
+
+    const startWidth = Math.ceil(listEl.getBoundingClientRect().width);
+    if (animateFromCurrent) {
+      listEl.style.transition = 'none';
+      listEl.style.maxWidth = `${startWidth}px`;
+    }
+
+    leftIsland.classList.remove('win-collapsing');
+    leftIsland.classList.add('win-expanded');
+    expandBtn.classList.remove('hidden');
+
+    const appStyle = getComputedStyle(appEl);
+    const padRight = parseFloat(appStyle.paddingRight) || 15;
+    const appGap = parseFloat(appStyle.columnGap) || 8;
+    const islandStyle = getComputedStyle(leftIsland);
+    const islandGap = parseFloat(islandStyle.columnGap) || 4;
+    const islandPadRight = parseFloat(islandStyle.paddingRight) || 6;
+
+    const listLeft = leftIsland.offsetLeft + listEl.offsetLeft;
+    const expandBtnW = expandBtn.offsetWidth || 24;
+
+    const maxAllowedListW = Math.max(
+      getCollapsedMaxWidth(),
+      Math.floor(appEl.clientWidth - padRight - listLeft - islandGap - expandBtnW - islandPadRight),
+    );
+    const neededListW = Math.ceil(listEl.scrollWidth);
+    const targetListW = Math.min(maxAllowedListW, Math.max(getCollapsedMaxWidth(), neededListW));
+
+    const newLeftRightEdge =
+      listLeft + targetListW + islandGap + expandBtnW + islandPadRight;
+
+    let centerPush = 0;
+    let rightPush = 0;
+    if (centerIsland) {
+      const baseCenterLeft = centerIsland.offsetLeft;
+      const baseCenterRight = baseCenterLeft + centerIsland.offsetWidth;
+      centerPush = Math.max(0, Math.ceil(newLeftRightEdge + appGap - baseCenterLeft));
+      if (rightIsland) {
+        const baseRightLeft = rightIsland.offsetLeft;
+        rightPush = Math.max(0, Math.ceil(baseCenterRight + centerPush + appGap - baseRightLeft));
+      }
+    } else if (rightIsland) {
+      const baseRightLeft = rightIsland.offsetLeft;
+      rightPush = Math.max(0, Math.ceil(newLeftRightEdge + appGap - baseRightLeft));
+    }
+
+    if (animateFromCurrent) {
+      void listEl.offsetWidth;
+      listEl.style.transition = '';
+    }
+    listEl.style.maxWidth = `${targetListW}px`;
+    applyIslandPush(centerPush, rightPush);
+
+    clearTimeout(expandFadeTimer);
+    expandFadeTimer = setTimeout(() => updateWindowListFades(listEl), 280);
+  }
+
+  function setWinExpanded(next) {
+    const desired = Boolean(next);
+    if (winExpanded === desired) return;
+    winExpanded = desired;
+    layoutExpandedWindowList(true);
+  }
+
+  function animateWindowListTo(listEl, target) {
+    const maxScroll = Math.max(0, listEl.scrollWidth - listEl.clientWidth);
+    if (maxScroll <= 1) return;
+    scrollTarget = Math.max(0, Math.min(maxScroll, target));
+    if (Math.abs(scrollTarget - listEl.scrollLeft) < 1.2) {
+      listEl.scrollLeft = scrollTarget;
+      scrollTarget = null;
+      updateWindowListFades(listEl);
+      return;
+    }
+    if (scrollRafId) return;
+    scrollLastTime = performance.now();
+    const step = now => {
+      const dt = Math.min(48, Math.max(1, now - scrollLastTime));
+      scrollLastTime = now;
+      const diff = scrollTarget - listEl.scrollLeft;
+      if (Math.abs(diff) < 1.2) {
+        listEl.scrollLeft = scrollTarget;
+        scrollTarget = null;
+        scrollRafId = 0;
+        updateWindowListFades(listEl);
+        return;
+      }
+      const ease = 1 - Math.exp(-dt * 0.0115);
+      const maxStep = dt * 0.42;
+      const minStep = dt * 0.06;
+      const mag = Math.min(Math.abs(diff), Math.min(maxStep, Math.max(minStep, Math.abs(diff) * ease)));
+      listEl.scrollLeft += Math.sign(diff) * mag;
+      updateWindowListFades(listEl);
+      scrollRafId = requestAnimationFrame(step);
+    };
+    scrollRafId = requestAnimationFrame(step);
+  }
+
+  function smoothScrollWindowList(listEl, rawDelta) {
+    const maxScroll = Math.max(0, listEl.scrollWidth - listEl.clientWidth);
+    if (maxScroll <= 1) return;
+    const scaledDelta = rawDelta * 0.55;
+    const base = scrollTarget === null ? listEl.scrollLeft : scrollTarget;
+    const maxLead = 160;
+    const nextTarget = base + scaledDelta;
+    const clampedLead = Math.max(listEl.scrollLeft - maxLead, Math.min(listEl.scrollLeft + maxLead, nextTarget));
+    animateWindowListTo(listEl, clampedLead);
+  }
+
+  function revealFocusedWindowWithNeighbors(listEl) {
+    if (!listEl || listEl.scrollWidth <= listEl.clientWidth + 1) return;
+    const btn = listEl.querySelector('.win-item.focused');
+    if (!btn) return;
+    const prevBtn = btn.previousElementSibling;
+    const nextBtn = btn.nextElementSibling;
+    const pad = 8;
+    const viewLeft = listEl.scrollLeft;
+    const viewRight = viewLeft + listEl.clientWidth;
+
+    const btnLeft = btn.offsetLeft;
+    const btnRight = btnLeft + btn.offsetWidth;
+    const desiredLeft = (prevBtn ? prevBtn.offsetLeft : btnLeft) - pad;
+    const desiredRight = (nextBtn ? nextBtn.offsetLeft + nextBtn.offsetWidth : btnRight) + pad;
+
+    if (desiredRight > viewRight) {
+      const target = Math.min(btnLeft - pad, desiredRight - listEl.clientWidth);
+      animateWindowListTo(listEl, target);
+    } else if (desiredLeft < viewLeft) {
+      const target = Math.max(btnRight + pad - listEl.clientWidth, desiredLeft);
+      animateWindowListTo(listEl, target);
+    }
+  }
 
   function render(output) {
     const wm = output?.glazewm;
@@ -206,9 +406,27 @@ export function createWmPanel(deps) {
     if (modules.windowList === false || activeWindows.length === 0) {
       listEl.dataset.sig = '';
       listEl.innerHTML = '';
+      if (scrollRafId) {
+        cancelAnimationFrame(scrollRafId);
+        scrollRafId = 0;
+      }
+      scrollTarget = null;
+      listEl.scrollLeft = 0;
+      listEl.classList.remove('fade-left', 'fade-right');
       divWin.classList.add('hidden');
       listEl.classList.add('hidden');
+      if (winExpanded) setWinExpanded(false);
+      document.getElementById('btn-win-expand')?.classList.add('hidden');
       return;
+    }
+
+    const activeWsName = activeWs?.name ?? null;
+    if (activeWsName !== lastActiveWsName) {
+      const hadPrevWs = lastActiveWsName !== null;
+      lastActiveWsName = activeWsName;
+      if (hadPrevWs && winExpanded) {
+        setWinExpanded(false);
+      }
     }
 
     const resolvedList = activeWindows.map(w => ({ win: w, app: resolveApp(w) }));
@@ -266,9 +484,26 @@ export function createWmPanel(deps) {
 
     divWin.classList.remove('hidden');
     listEl.classList.remove('hidden');
+    const shouldReveal = Boolean(focusedId && focusedId !== lastRevealedWinId);
+    if (shouldReveal) lastRevealedWinId = focusedId;
+    requestAnimationFrame(() => {
+      if (winExpanded) {
+        layoutExpandedWindowList(false);
+      }
+      updateWindowListFades(listEl);
+      if (shouldReveal) revealFocusedWindowWithNeighbors(listEl);
+    });
   }
 
   function bindEvents() {
+    const expandBtn = document.getElementById('btn-win-expand');
+    if (expandBtn) {
+      expandBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        setWinExpanded(!winExpanded);
+      });
+    }
+
     const leftIsland = document.getElementById('island-left');
     leftIsland.addEventListener('click', async e => {
       const lastOutput = deps.getLastOutput();
@@ -304,6 +539,12 @@ export function createWmPanel(deps) {
       }
     });
 
+    leftIsland.addEventListener('mousedown', e => {
+      if (e.button === 1 && e.target.closest('[data-win-id]')) {
+        e.preventDefault();
+      }
+    });
+
     leftIsland.addEventListener('auxclick', async e => {
       if (e.button !== 1) return;
       const lastOutput = deps.getLastOutput();
@@ -331,6 +572,19 @@ export function createWmPanel(deps) {
         lastOutput.glazewm.runCommand('toggle-floating --centered', winBtn.dataset.winId);
       }
     });
+
+    const windowListEl = document.getElementById('window-list');
+    windowListEl.addEventListener(
+      'wheel',
+      e => {
+        if (windowListEl.scrollWidth <= windowListEl.clientWidth + 1) return;
+        e.preventDefault();
+        const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+        smoothScrollWindowList(windowListEl, delta);
+      },
+      { passive: false },
+    );
+    windowListEl.addEventListener('scroll', () => updateWindowListFades(windowListEl));
 
     document.getElementById('workspaces').addEventListener(
       'wheel',
