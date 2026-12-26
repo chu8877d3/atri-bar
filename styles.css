@@ -965,12 +965,8 @@ body[data-density='compact'] .module .svg-icon {
   background: var(--chip-hover);
 }
 
-.mic-muted-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 99px;
-  background: var(--danger);
-  flex-shrink: 0;
+#mod-audio .mic-off {
+  color: var(--danger);
 }
 
 .module.gpu-paused {

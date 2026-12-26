@@ -13,14 +13,7 @@ import {
   shiftMonth,
   startTimer,
 } from '../shared/calendar-core.js';
-import { escapeHtml } from '../shared/ui-icons.js';
-
-const ICON_CHEVRON_L =
-  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>';
-const ICON_CHEVRON_R =
-  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>';
-const ICON_RESET =
-  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8a4.8 4.8 0 1 0 1.4-3.4L3 6.2"/><path d="M3 3.2v3h3"/></svg>';
+import { ICONS, escapeHtml } from '../shared/ui-icons.js';
 
 export function createCalendarPanel(containerEl, deps) {
   const nowInit = new Date();
@@ -102,9 +95,9 @@ export function createCalendarPanel(containerEl, deps) {
         <div class="cal-header">
           <button type="button" class="cal-title" data-cal="today" title="${escapeHtml(todayLabel)}">${escapeHtml(heading)}</button>
           <div class="cal-nav">
-            <button type="button" class="cal-nav-btn" data-cal="prev" title="${escapeHtml(prevTitle)}" aria-label="${escapeHtml(prevTitle)}">${ICON_CHEVRON_L}</button>
+            <button type="button" class="cal-nav-btn" data-cal="prev" title="${escapeHtml(prevTitle)}" aria-label="${escapeHtml(prevTitle)}">${ICONS.chevronLeft}</button>
             <button type="button" class="cal-today-btn ${isCurrentMonth ? 'is-current' : ''}" data-cal="today">${escapeHtml(todayLabel)}</button>
-            <button type="button" class="cal-nav-btn" data-cal="next" title="${escapeHtml(nextTitle)}" aria-label="${escapeHtml(nextTitle)}">${ICON_CHEVRON_R}</button>
+            <button type="button" class="cal-nav-btn" data-cal="next" title="${escapeHtml(nextTitle)}" aria-label="${escapeHtml(nextTitle)}">${ICONS.chevronRight}</button>
           </div>
         </div>
         <div class="cal-weekdays" aria-hidden="true">
@@ -136,7 +129,7 @@ export function createCalendarPanel(containerEl, deps) {
             <span class="timer-readout status-${status}" id="timer-readout">${timerText}</span>
             <div class="timer-btns">
               <button type="button" class="timer-primary status-${status}" data-timer="toggle">${escapeHtml(actionLabel)}</button>
-              <button type="button" class="timer-reset" data-timer="reset" title="${escapeHtml(resetTitle)}" aria-label="${escapeHtml(resetTitle)}">${ICON_RESET}</button>
+              <button type="button" class="timer-reset" data-timer="reset" title="${escapeHtml(resetTitle)}" aria-label="${escapeHtml(resetTitle)}">${ICONS.reset}</button>
             </div>
           </div>
         </div>

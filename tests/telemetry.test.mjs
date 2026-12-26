@@ -3,19 +3,21 @@ import test from 'node:test';
 import { parseNvidiaLine } from '../bar/gpu-monitor.js';
 import { createTelemetryPanel, formatKeyboardLayout, extractPrimaryIpv4, nextNetworkView } from '../bar/telemetry-panel.js';
 import { createStrings } from '../shared/i18n.js';
+import { ICONS, batteryIcon, wifiIcon } from '../shared/ui-icons.js';
+import { createAudioPanel } from '../popover/audio-panel.js';
 
 function setup(t, modules) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const shellExec = t.mock.fn(async () => ({ stdout: '20,1500,4096,40,Mock' }));
   const node = { dataset: {}, classList: { add() {}, remove() {} }, querySelector: () => null };
-  globalThis.document = { getElementById: () => node };
+  const audioEl = { ...node, dataset: {} };
+  globalThis.document = { getElementById: id => id === 'mod-audio' ? audioEl : node };
   t.after(() => { delete globalThis.document; });
   const panel = createTelemetryPanel({
     barId: 'A',
     getUserConfig: () => ({ modules, gpuBatteryPollSec: 15 }),
     loadStorage: (_, fallback) => fallback,
     getStrings: () => createStrings('en'),
-    getTheme: () => 'cloud',
     getZebarRef: () => ({ shellExec }),
   });
   t.after(() => panel.cleanup());
@@ -24,8 +26,44 @@ function setup(t, modules) {
   });
   power(false);
   panel.startGpuMonitor();
-  return { panel, power, calls: () => shellExec.mock.callCount() };
+  return { panel, audioEl, power, calls: () => shellExec.mock.callCount() };
 }
+
+test('bar and mixer distinguish zero, quiet playback, louder playback and mute', t => {
+  const { panel, audioEl } = setup(t, { gpu: false });
+  const container = {};
+  const mixer = createAudioPanel(container, {});
+  const { volZero, volLow, volHigh, volMute, mic, micOff } = ICONS;
+  assert.equal(new Set([volZero, volLow, volHigh, volMute, mic, micOff]).size, 6);
+  for (const [volume, isMuted, expected] of [
+    [0, false, volZero], [1, false, volLow], [26, false, volLow], [34, false, volLow],
+    [35, false, volHigh], [100, false, volHigh], [0, true, volMute], [26, true, volMute],
+  ]) {
+    for (const micMuted of [false, true]) {
+      const audio = {
+        defaultPlaybackDevice: { name: 'Speakers', volume, isMuted },
+        defaultRecordingDevice: { name: 'Mic', volume: 50, isMuted: micMuted },
+      };
+      panel.render({ audio });
+      mixer.render(audio);
+      assert.ok(audioEl.innerHTML.startsWith(expected));
+      assert.equal(audioEl.innerHTML.includes(micOff), micMuted);
+      assert.ok(container.innerHTML.includes(expected));
+      assert.ok(container.innerHTML.includes(micMuted ? micOff : mic));
+    }
+  }
+});
+
+test('network and battery icons keep signal and charge states distinct', () => {
+  const signals = [0, 25, 50, 78].map(wifiIcon);
+  assert.equal(new Set([ICONS.wifiOff, ...signals]).size, 5);
+  assert.equal(wifiIcon(100), signals[3]);
+  assert.equal(batteryIcon(-1, false), batteryIcon(0, false));
+  assert.equal(batteryIcon(101, false), batteryIcon(100, false));
+  assert.notEqual(batteryIcon(20, false), batteryIcon(80, false));
+  assert.notEqual(batteryIcon(20, true), batteryIcon(80, true));
+  assert.notEqual(batteryIcon(100, false), batteryIcon(100, true));
+});
 
 for (const battery of [true, false]) {
   test(`GPU polling tracks power independently of battery visibility (${battery})`, async t => {

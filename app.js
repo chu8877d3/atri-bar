@@ -77,7 +77,6 @@ const sharedDeps = {
   getUserConfig: () => userConfig,
   getStrings: () => strings,
   getDensity: () => currentDensity,
-  getTheme: () => currentTheme,
   getZebarRef: () => zebarRef,
   loadStorage,
   saveStorage,
@@ -128,9 +127,6 @@ function applyTheme(themeId, notify = false, persist = true) {
   currentTheme = valid.id;
   document.body.setAttribute('data-theme', currentTheme);
 
-  const batEl = document.getElementById('mod-battery');
-  if (batEl) batEl.dataset.sig = '';
-  if (lastOutput) telemetryPanel.renderBattery(lastOutput);
   if (notify) showToast(valid.label);
 }
 
