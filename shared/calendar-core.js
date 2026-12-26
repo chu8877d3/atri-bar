@@ -1,8 +1,7 @@
-import { broadcastMessage } from './tray-core.js';
+import { KEY_FOCUS_TIMER, broadcastMessage, getStorage } from './sync.js';
 
 export const CALENDAR_POPOVER_SIZE = { width: 296, height: 364 };
 export const TIMER_PRESETS = [15, 25, 45];
-const KEY_FOCUS_TIMER = 'atri-bar-focus-timer-v1';
 
 const MONTHS_EN = [
   'January',
@@ -25,14 +24,6 @@ export const DEFAULT_TIMER_STATE = {
   remainingMs: 25 * 60_000,
   endAt: null,
 };
-
-function getStorage() {
-  try {
-    return typeof window !== 'undefined' ? window.localStorage : null;
-  } catch {
-    return null;
-  }
-}
 
 export function shiftMonth(year, month, delta) {
   const total = year * 12 + month + delta;

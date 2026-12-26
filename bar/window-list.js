@@ -1,3 +1,15 @@
+export function collectWindows(node, list = []) {
+  if (!node) return list;
+  if (node.type === 'window') {
+    list.push(node);
+    return list;
+  }
+  for (const child of node.children ?? []) {
+    collectWindows(child, list);
+  }
+  return list;
+}
+
 export function computeIslandPush(leftEnd, gap, centerStart, centerWidth, rightStart) {
   const center = centerWidth > 0 ? Math.max(0, leftEnd + gap - centerStart) : 0;
   const end = centerWidth > 0 ? centerStart + centerWidth + center : leftEnd;

@@ -23,6 +23,8 @@
         "*.html",
         "*.css",
         "*.js",
+        "bar/*.js",
+        "shared/*.js",
         "user-config.example.json",
         "THIRD_PARTY_LICENSES.md",
         "user-*.json",
@@ -128,6 +130,8 @@
         "*.html",
         "*.css",
         "*.js",
+        "popover/*.js",
+        "shared/*.js",
         "user-*.json",
         "vendor/*.mjs",
         "vendor/*.js"

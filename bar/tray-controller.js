@@ -5,8 +5,8 @@ import {
   loadTrayPrefs,
   saveTrayMode,
   togglePinTrayKey,
-} from './tray-core.js';
-import { ICONS } from './ui-icons.js';
+} from '../shared/tray-core.js';
+import { ICONS } from '../shared/ui-icons.js';
 
 function reconcileTrayButtons(containerEl, items, tipSuffix = '') {
   const sig = items.map(i => `${i.id}:${i.hash}:${i.url}:${i.tooltip}`).join('|');
@@ -161,7 +161,7 @@ export function createTrayController(deps) {
     if (trayMode === 'inline') {
       deps.popoverBridge?.hideIfOpen('tray');
     } else {
-      setTimeout(() => deps.popoverBridge?.prewarm(false), 150);
+      setTimeout(() => deps.popoverBridge?.prewarm(), 150);
     }
     const lastOutput = deps.getLastOutput();
     if (lastOutput) render(lastOutput);

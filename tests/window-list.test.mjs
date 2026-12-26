@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeIslandPush, createWindowScroller } from '../window-list.js';
+import { buildDisplayWorkspaces } from '../bar/wm-panel.js';
+import { collectWindows, computeIslandPush, createWindowScroller } from '../bar/window-list.js';
 
 // Model a WebView that rounds scroll offsets to whole CSS pixels.
 function fixture(hz, initial = 0) {
@@ -85,4 +86,37 @@ test('only actual overlap pushes islands, and a hidden center adds no extra gap'
   assert.deepEqual(computeIslandPush(260, 8, 300, 100, 500), { center: 0, right: 0 });
   assert.deepEqual(computeIslandPush(450, 8, 300, 100, 500), { center: 158, right: 66 });
   assert.deepEqual(computeIslandPush(510, 8, 0, 0, 500), { center: 0, right: 18 });
+});
+
+test('wm-panel buildDisplayWorkspaces inserts virtual neighbors while skipping other monitors', () => {
+  const wm = {
+    currentWorkspaces: [
+      { name: '2', hasFocus: true, isDisplayed: true, children: [] },
+    ],
+    allWorkspaces: [
+      { name: '2', hasFocus: true, isDisplayed: true, children: [] },
+      { name: '3', hasFocus: false, isDisplayed: true, children: [] },
+    ],
+    displayedWorkspace: { name: '2', hasFocus: true, isDisplayed: true, children: [] },
+  };
+  const { displayWorkspaces } = buildDisplayWorkspaces(wm, true);
+  assert.deepEqual(
+    displayWorkspaces.map(w => ({ name: w.name, empty: Boolean(w.isVirtualEmpty) })),
+    [
+      { name: '1', empty: true },
+      { name: '2', empty: false },
+    ],
+  );
+
+  const disabled = buildDisplayWorkspaces(wm, false);
+  assert.deepEqual(disabled.displayWorkspaces.map(w => w.name), ['2']);
+
+  const nested = {
+    type: 'split',
+    children: [
+      { type: 'window', id: 'a' },
+      { type: 'split', children: [{ type: 'window', id: 'b' }] },
+    ],
+  };
+  assert.deepEqual(collectWindows(nested).map(w => w.id), ['a', 'b']);
 });

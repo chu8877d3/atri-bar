@@ -1,12 +1,12 @@
-import { resolveApp, resolveKnownAppName } from './app-registry.js';
+import { resolveApp, resolveKnownAppName } from '../shared/app-registry.js';
 import {
   extractSessionProcHints,
   findMediaSourceWindow,
   getMediaSessionKey,
   getValidMediaSessions,
 } from './media-utils.js';
-import { ICONS, escapeHtml } from './ui-icons.js';
-import { collectWindows } from './wm-panel.js';
+import { ICONS, escapeHtml } from '../shared/ui-icons.js';
+import { collectWindows } from './window-list.js';
 
 function resolveMediaSourceName(session, matchedWin) {
   if (matchedWin) {

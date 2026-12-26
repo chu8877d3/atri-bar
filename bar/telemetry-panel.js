@@ -1,5 +1,5 @@
-import { collectAudioDevices, computeAudioPopoverSize } from './audio-panel.js';
-import { broadcastMessage } from './tray-core.js';
+import { collectAudioDevices, computeAudioPopoverSize } from '../shared/audio-core.js';
+import { createGpuMonitor } from './gpu-monitor.js';
 import {
   ICONS,
   batteryIcon,
@@ -9,32 +9,14 @@ import {
   formatRate,
   getWeatherIcon,
   wifiIcon,
-} from './ui-icons.js';
+} from '../shared/ui-icons.js';
 
 const GPU_DETAIL_STORAGE_KEY = 'minimal-tonal-bar-gpu-detail';
-const GPU_PAUSED_STORAGE_KEY = 'atri-bar-gpu-paused';
 const MEM_GB_STORAGE_KEY = 'atri-bar-mem-gb';
 const NET_VIEW_STORAGE_KEY = 'atri-bar-net-view';
-const GPU_LEADER_LOCK_KEY = 'atri-bar-gpu-leader-v1';
-const GPU_LEADER_TTL_MS = 12_000;
 const SPARK_POINTS = 12;
 const SPARK_W = 24;
 const SPARK_H = 12;
-const GPU_MAX_FAILURES = 3;
-
-export function parseNvidiaLine(rawLine) {
-  const line = String(rawLine ?? '').trim();
-  if (!line) return null;
-  const parts = line.split(',').map(s => s.trim());
-  if (parts.length < 4) return null;
-  const usage = Number(parts[0]);
-  const memUsed = Number(parts[1]);
-  const memTotal = Number(parts[2]);
-  const temp = Number(parts[3]);
-  const name = parts.slice(4).join(', ');
-  if (!Number.isFinite(usage)) return null;
-  return { usage, memUsed, memTotal, temp, name };
-}
 
 export function formatKeyboardLayout(rawLayout) {
   const clean = String(rawLayout ?? '')
@@ -91,7 +73,6 @@ export function nextNetworkView(current, hasIp) {
 
 export function createTelemetryPanel(deps) {
   let showGpuDetail = deps.loadStorage(GPU_DETAIL_STORAGE_KEY, '0') === '1';
-  let gpuPaused = deps.loadStorage(GPU_PAUSED_STORAGE_KEY, '0') === '1';
   let showMemGb = (() => {
     const saved = deps.loadStorage(MEM_GB_STORAGE_KEY, '');
     if (saved === '1') return true;
@@ -106,12 +87,16 @@ export function createTelemetryPanel(deps) {
   let cpuHistory = [];
   let gpuHistory = [];
   let lastGpuData = null;
-  let gpuTimer = null;
-  let gpuPolling = false;
-  let gpuFailCount = 0;
-  let gpuDisabled = false;
-  let isOnBatteryPower = false;
   let lastCpuSampleRef = null;
+  const monitor = createGpuMonitor(deps, {
+    onSample: renderGpu,
+    onUnavailable: clearGpuDisplay,
+    onStateChange() {
+      if (lastGpuData) renderGpu(lastGpuData, false);
+      else if (monitor.paused) renderGpuPausedPlaceholder();
+      else clearGpuDisplay();
+    },
+  });
 
   function syncMemoryDefault(cfg) {
     if (!deps.loadStorage(MEM_GB_STORAGE_KEY, '')) {
@@ -347,9 +332,9 @@ export function createTelemetryPanel(deps) {
       tipParts.push(strings.gpuVram((gpu.memUsed / 1024).toFixed(1), (gpu.memTotal / 1024).toFixed(1)));
     }
     if (Number.isFinite(gpu.temp)) tipParts.push(strings.gpuTemp(Math.round(gpu.temp)));
-    if (gpuPaused) {
+    if (monitor.paused) {
       tipParts.push(strings.gpuPausedHint);
-    } else if (isOnBatteryPower) {
+    } else if (monitor.onBattery) {
       tipParts.push(strings.gpuBatteryHint(deps.getUserConfig().gpuBatteryPollSec));
     } else {
       tipParts.push(strings.gpuLiveHint);
@@ -357,7 +342,7 @@ export function createTelemetryPanel(deps) {
 
     const extraText = showGpuDetail && Number.isFinite(gpu.temp) ? `${Math.round(gpu.temp)}°` : '';
 
-    el.className = `module interactive ${state}${gpuPaused ? ' gpu-paused' : ''}`;
+    el.className = `module interactive ${state}${monitor.paused ? ' gpu-paused' : ''}`;
     el.title = tipParts.join('\n');
 
     const areaEl = el.querySelector('.spark-area');
@@ -384,35 +369,6 @@ export function createTelemetryPanel(deps) {
     `;
   }
 
-  function claimGpuLeaderLease() {
-    try {
-      const now = Date.now();
-      const raw = window.localStorage.getItem(GPU_LEADER_LOCK_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.barId && parsed.barId !== deps.barId && Number(parsed.expiresAt) > now) {
-          return false;
-        }
-      }
-      const ttl = Math.max(GPU_LEADER_TTL_MS, (deps.getUserConfig().gpuBatteryPollSec + 5) * 1000);
-      window.localStorage.setItem(GPU_LEADER_LOCK_KEY, JSON.stringify({ barId: deps.barId, expiresAt: now + ttl }));
-      return true;
-    } catch {
-      return true;
-    }
-  }
-
-  function releaseGpuLeaderLease() {
-    try {
-      const raw = window.localStorage.getItem(GPU_LEADER_LOCK_KEY);
-      if (raw && JSON.parse(raw)?.barId === deps.barId) {
-        window.localStorage.removeItem(GPU_LEADER_LOCK_KEY);
-      }
-    } catch {
-      // Ignore storage errors.
-    }
-  }
-
   function clearGpuDisplay() {
     lastGpuData = null;
     gpuHistory = [];
@@ -424,78 +380,11 @@ export function createTelemetryPanel(deps) {
     }
   }
 
-  function scheduleNextGpuPoll() {
-    clearTimeout(gpuTimer);
-    const zebarRef = deps.getZebarRef();
-    if (gpuDisabled || gpuPaused || !zebarRef) return;
-    const delayMs = isOnBatteryPower ? deps.getUserConfig().gpuBatteryPollSec * 1000 : 3000;
-    gpuTimer = setTimeout(pollGpuOnce, delayMs);
-  }
-
-  async function pollGpuOnce() {
-    const zebarRef = deps.getZebarRef();
-    if (gpuPolling || gpuDisabled || gpuPaused || !zebarRef?.shellExec) return;
-    if (!claimGpuLeaderLease()) {
-      scheduleNextGpuPoll();
-      return;
-    }
-    gpuPolling = true;
-    const queryArgs = [
-      '--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu,name',
-      '--format=csv,noheader,nounits',
-    ];
-
-    let parsed = null;
-    try {
-      const res = await zebarRef.shellExec('nvidia-smi', queryArgs);
-      const lines = String(res?.stdout ?? '').split(/\r?\n/);
-      for (const line of lines) {
-        parsed = parseNvidiaLine(line);
-        if (parsed) break;
-      }
-    } catch {
-      parsed = null;
-    } finally {
-      gpuPolling = false;
-    }
-
-    if (parsed) {
-      gpuFailCount = 0;
-      renderGpu(parsed, true);
-      broadcastMessage({ type: 'GPU_DATA', barId: deps.barId, data: parsed });
-      scheduleNextGpuPoll();
-    } else {
-      gpuFailCount += 1;
-      if (gpuFailCount >= GPU_MAX_FAILURES) {
-        gpuDisabled = true;
-        clearTimeout(gpuTimer);
-        clearGpuDisplay();
-        broadcastMessage({ type: 'GPU_UNAVAILABLE', barId: deps.barId });
-      } else {
-        scheduleNextGpuPoll();
-      }
-    }
-  }
-
   function renderGpuPausedPlaceholder() {
     const el = document.getElementById('mod-gpu');
     el.className = 'module interactive state-blush gpu-paused';
     el.title = deps.getStrings().gpuPlaceholderTip;
     el.innerHTML = '<span class="hud-tag">GPU</span><span class="gpu-val pct-val">OFF</span>';
-  }
-
-  function startGpuMonitor() {
-    if (!isModuleEnabled('gpu')) {
-      clearGpuDisplay();
-      return;
-    }
-    if (gpuDisabled) return;
-    if (gpuPaused) {
-      if (lastGpuData) renderGpu(lastGpuData, false);
-      else renderGpuPausedPlaceholder();
-      return;
-    }
-    pollGpuOnce();
   }
 
   function renderBattery(output) {
@@ -511,13 +400,6 @@ export function createTelemetryPanel(deps) {
     const pct = Math.round(bat.chargePercent);
     const isCharging = Boolean(bat.isCharging);
     const isFull = bat.state === 'full';
-
-    const nowOnBattery = !isCharging && !isFull;
-    if (nowOnBattery !== isOnBatteryPower) {
-      isOnBatteryPower = nowOnBattery;
-      if (lastGpuData) renderGpu(lastGpuData, false);
-      if (!gpuPaused && !gpuDisabled) scheduleNextGpuPoll();
-    }
 
     const sig = `${strings.locale}|${pct}|${isCharging ? 1 : 0}|${bat.state ?? ''}|${bat.chargeTime ?? ''}|${bat.remainingTime ?? ''}|${deps.getTheme()}`;
     if (el.dataset.sig === sig) return;
@@ -587,6 +469,7 @@ export function createTelemetryPanel(deps) {
   }
 
   function render(output) {
+    monitor.updatePower(output?.battery);
     renderAudio(output);
     renderNetwork(output);
     renderMemory(output);
@@ -607,29 +490,6 @@ export function createTelemetryPanel(deps) {
       { usage: 14, memUsed: 3580, memTotal: 12227, temp: 54, name: 'NVIDIA GeForce RTX 5070 Ti Laptop GPU' },
       false,
     );
-  }
-
-  function handleBroadcast(msg) {
-    if (msg.type === 'GPU_DATA' && msg.barId !== deps.barId && msg.data && !gpuPaused) {
-      gpuDisabled = false;
-      gpuFailCount = 0;
-      renderGpu(msg.data, true);
-    } else if (msg.type === 'GPU_UNAVAILABLE' && msg.barId !== deps.barId) {
-      gpuDisabled = true;
-      clearTimeout(gpuTimer);
-      clearGpuDisplay();
-    } else if (msg.type === 'GPU_PAUSED' && msg.barId !== deps.barId) {
-      gpuPaused = Boolean(msg.paused);
-      clearTimeout(gpuTimer);
-      if (gpuPaused) {
-        if (lastGpuData) renderGpu(lastGpuData, false);
-        else renderGpuPausedPlaceholder();
-      } else {
-        gpuDisabled = false;
-        gpuFailCount = 0;
-        scheduleNextGpuPoll();
-      }
-    }
   }
 
   function bindEvents() {
@@ -712,37 +572,20 @@ export function createTelemetryPanel(deps) {
     });
     gpuEl.addEventListener('contextmenu', e => {
       e.preventDefault();
-      gpuPaused = !gpuPaused;
-      deps.saveStorage(GPU_PAUSED_STORAGE_KEY, gpuPaused ? '1' : '0');
-      clearTimeout(gpuTimer);
-      if (!gpuPaused) {
-        gpuFailCount = 0;
-        gpuDisabled = false;
-        pollGpuOnce();
-      } else if (lastGpuData) {
-        renderGpu(lastGpuData, false);
-      } else {
-        renderGpuPausedPlaceholder();
-      }
-      broadcastMessage({ type: 'GPU_PAUSED', barId: deps.barId, paused: gpuPaused });
+      monitor.setPaused(!monitor.paused);
       const strings = deps.getStrings();
-      deps.showToast(gpuPaused ? strings.gpuToastPaused : strings.gpuToastLive);
+      deps.showToast(monitor.paused ? strings.gpuToastPaused : strings.gpuToastLive);
     });
-  }
-
-  function cleanup() {
-    clearTimeout(gpuTimer);
-    releaseGpuLeaderLease();
   }
 
   return {
     render,
     renderBattery,
     renderPreview,
-    startGpuMonitor,
+    startGpuMonitor: monitor.start,
     syncMemoryDefault,
-    handleBroadcast,
+    handleBroadcast: monitor.handleBroadcast,
     bindEvents,
-    cleanup,
+    cleanup: monitor.cleanup,
   };
 }

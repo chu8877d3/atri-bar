@@ -1,4 +1,9 @@
-import { configureNativeMetaProbe, loadUserAppOverrides, setAppLocale } from './app-registry.js';
+import { createMediaPanel } from './bar/media-panel.js';
+import { createPopoverBridge } from './bar/popover-bridge.js';
+import { createTelemetryPanel } from './bar/telemetry-panel.js';
+import { createTrayController } from './bar/tray-controller.js';
+import { createWmPanel } from './bar/wm-panel.js';
+import { configureNativeMetaProbe, loadUserAppOverrides, setAppLocale } from './shared/app-registry.js';
 import {
   CALENDAR_POPOVER_SIZE,
   completeTimer,
@@ -9,31 +14,20 @@ import {
   pauseTimer,
   saveTimerState,
   startTimer,
-} from './calendar-core.js';
-import { WEEKDAYS, createStrings } from './i18n.js';
-import { createMediaPanel } from './media-panel.js';
-import { createPopoverBridge } from './popover-bridge.js';
-import { createTelemetryPanel } from './telemetry-panel.js';
-import { THEME_POPOVER_SIZE } from './theme-panel.js';
+} from './shared/calendar-core.js';
 import {
-  THEMES,
   applyCustomFonts,
   buildWeatherProviderConfig,
-  getThemeCycle,
   getUserConfig,
-  isDarkTheme,
-  loadTheme,
-  loadTrayMode,
-  loadTrayPrefs,
   loadUserConfig,
   loadUserCustomCss,
-  onBroadcastMessage,
   resolveLocale,
-  saveTheme,
-} from './tray-core.js';
-import { createTrayController } from './tray-controller.js';
-import { renderBrandIcon } from './ui-icons.js';
-import { createWmPanel } from './wm-panel.js';
+} from './shared/config.js';
+import { WEEKDAYS, createStrings } from './shared/i18n.js';
+import { broadcastMessage, onBroadcastMessage } from './shared/sync.js';
+import { THEMES, THEME_POPOVER_SIZE, getThemeCycle, isDarkTheme, loadTheme, saveTheme } from './shared/theme.js';
+import { loadTrayMode, loadTrayPrefs } from './shared/tray-core.js';
+import { renderBrandIcon } from './shared/ui-icons.js';
 
 const CLOCK_SEC_STORAGE_KEY = 'minimal-tonal-bar-clock-seconds';
 const BAR_ID = `bar-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -273,6 +267,10 @@ function bindEvents() {
     if (e.button !== 1) return;
     e.preventDefault();
     const now = Date.now();
+    if (isTimerFinished(timerState, now)) {
+      updateTimerBadge(now);
+      return;
+    }
     if (timerState.status === 'running') {
       timerState = saveTimerState(pauseTimer(timerState, now), true);
       showToast(strings.timerToastPaused);
@@ -302,8 +300,9 @@ function bindEvents() {
 
   onBroadcastMessage(async msg => {
     if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'THEME_CHANGED' && msg.theme && msg.theme !== currentTheme) {
-      applyTheme(msg.theme, false, false);
+    if (msg.type === 'THEME_CHANGED') {
+      const theme = msg.theme ?? loadTheme();
+      if (theme !== currentTheme) applyTheme(theme, false, false);
     } else if (msg.type === 'TIMER_STATE_CHANGED') {
       timerState = msg.timer ?? loadTimerState();
       updateTimerBadge(Date.now());
@@ -458,6 +457,8 @@ async function init() {
     return;
   }
 
+  // A newly connected monitor may have missed the original POPOVER_READY.
+  broadcastMessage({ type: 'POPOVER_QUERY' });
   const zebar = await import('./vendor/zebar.mjs');
   zebarRef = zebar;
 
@@ -490,7 +491,7 @@ async function init() {
   telemetryPanel.startGpuMonitor();
 
   if (mods.systray !== false && trayController.getMode() === 'popover') {
-    setTimeout(() => popoverBridge.prewarm(false), 1200);
+    setTimeout(() => popoverBridge.prewarm(), 1200);
   }
 }
 
