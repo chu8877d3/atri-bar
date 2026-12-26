@@ -1,6 +1,7 @@
-import { broadcastMessage } from './tray-core.js';
+import { broadcastMessage } from '../shared/sync.js';
 
 const POPOVER_PREWARM_LOCK_KEY = 'atri-bar-popover-prewarm-lock';
+const STARTUP_TIMEOUT = 8000;
 
 export function clampPopoverPhysX(anchorPhysX, physW, barPhysX, barPhysW, margin = 4) {
   const minX = barPhysX + margin;
@@ -11,7 +12,7 @@ export function clampPopoverPhysX(anchorPhysX, physW, barPhysX, barPhysW, margin
 export function createPopoverBridge(deps) {
   let popoverAlive = false;
   let openPanel = null;
-  let prewarmInFlight = false;
+  let waitingUntil = 0;
   let pendingShow = null;
   let toggleLockUntil = 0;
   const stateListeners = new Set();
@@ -86,33 +87,47 @@ export function createPopoverBridge(deps) {
     };
   }
 
-  function acquirePrewarmLock() {
+  function claimStartup() {
+    if (popoverAlive || waitingUntil > Date.now()) return false;
     try {
-      const now = Date.now();
       const raw = window.localStorage.getItem(POPOVER_PREWARM_LOCK_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.barId && parsed.barId !== deps.barId && Number(parsed.expiresAt) > now) {
-          return false;
-        }
-      }
+      if (raw && JSON.parse(raw)?.expiresAt > Date.now()) return false;
+      waitingUntil = Date.now() + STARTUP_TIMEOUT;
       window.localStorage.setItem(
         POPOVER_PREWARM_LOCK_KEY,
-        JSON.stringify({ barId: deps.barId, expiresAt: now + 8000 }),
+        JSON.stringify({ barId: deps.barId, expiresAt: waitingUntil }),
       );
-      return true;
     } catch {
-      return true;
+      // Without shared storage, still suppress repeated starts on this bar.
+      waitingUntil = Date.now() + STARTUP_TIMEOUT;
     }
+    return true;
   }
 
-  async function prewarm(force = false) {
-    const zebarRef = deps.getZebarRef();
-    if (popoverAlive || prewarmInFlight || !zebarRef?.startWidget) return;
-    if (!force && !acquirePrewarmLock()) return;
-    prewarmInFlight = true;
+  function finishStartup() {
+    if (!waitingUntil) return;
+    waitingUntil = 0;
     try {
-      window.localStorage.setItem('atri-bar-popover-start-hidden', '1');
+      const lock = window.localStorage.getItem(POPOVER_PREWARM_LOCK_KEY);
+      if (lock && JSON.parse(lock)?.barId === deps.barId) {
+        window.localStorage.removeItem(POPOVER_PREWARM_LOCK_KEY);
+        window.localStorage.removeItem('atri-bar-popover-start-hidden');
+      }
+    } catch {}
+  }
+
+  async function prewarm() {
+    const zebarRef = deps.getZebarRef();
+    if (popoverAlive || waitingUntil > Date.now() || !zebarRef?.startWidget) return;
+    // Serialize the storage check across WebViews. A click joins an existing startup.
+    const locks = window.navigator?.locks;
+    const claimed = locks
+      ? await locks.request(POPOVER_PREWARM_LOCK_KEY, claimStartup).catch(claimStartup)
+      : claimStartup();
+    if (!claimed) return;
+    const attempt = waitingUntil;
+    try { window.localStorage.setItem('atri-bar-popover-start-hidden', '1'); } catch {}
+    try {
       await zebarRef.startWidget('tray-popover', {
         anchor: 'top_left',
         offsetX: '-10000px',
@@ -123,14 +138,9 @@ export function createPopoverBridge(deps) {
         dockToEdge: { enabled: false, edge: null, windowMargin: '0px' },
       });
     } catch {
-      prewarmInFlight = false;
+      if (waitingUntil !== attempt) return;
+      finishStartup();
       pendingShow = null;
-      try {
-        window.localStorage.removeItem('atri-bar-popover-start-hidden');
-        window.localStorage.removeItem(POPOVER_PREWARM_LOCK_KEY);
-      } catch {
-        // Ignore storage errors.
-      }
     }
   }
 
@@ -164,8 +174,7 @@ export function createPopoverBridge(deps) {
 
     pendingShow = { panel, getAnchorEl, getSize };
     if (popoverAlive) return showPending();
-    if (prewarmInFlight) return;
-    await prewarm(true);
+    await prewarm();
   }
 
   function hideIfOpen(panel = null) {
@@ -177,18 +186,13 @@ export function createPopoverBridge(deps) {
 
   async function handleBroadcast(msg) {
     if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'POPOVER_READY' || msg.type === 'TRAY_POPOVER_READY') {
-      prewarmInFlight = false;
+    if (
+      msg.type === 'POPOVER_READY' || msg.type === 'TRAY_POPOVER_READY' ||
+      msg.type === 'POPOVER_STATE' || msg.type === 'TRAY_POPOVER_STATE'
+    ) {
+      finishStartup();
       popoverAlive = true;
-      if (pendingShow) {
-        await showPending();
-      } else if (!msg.barId || msg.barId === deps.barId) {
-        openPanel = msg.open ? (msg.panel || 'tray') : null;
-        notifyState();
-      }
-    } else if (msg.type === 'POPOVER_STATE' || msg.type === 'TRAY_POPOVER_STATE') {
-      prewarmInFlight = false;
-      popoverAlive = true;
+      if (pendingShow) return showPending();
       if (!msg.barId || msg.barId === deps.barId) {
         const nextPanel = msg.open ? (msg.panel || 'tray') : null;
         if (!nextPanel && openPanel) {
@@ -201,7 +205,7 @@ export function createPopoverBridge(deps) {
         notifyState();
       }
     } else if (msg.type === 'POPOVER_CLOSED' || msg.type === 'TRAY_POPOVER_CLOSED') {
-      prewarmInFlight = false;
+      finishStartup();
       popoverAlive = false;
       openPanel = null;
       pendingShow = null;
@@ -211,6 +215,8 @@ export function createPopoverBridge(deps) {
   }
 
   function cleanup() {
+    pendingShow = null;
+    finishStartup();
     broadcastMessage({ type: 'DESTROY_POPOVER', barId: deps.barId });
   }
 

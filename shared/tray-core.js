@@ -1,325 +1,16 @@
-export const THEMES = [
-  { id: 'cloud', label: 'CLOUD', mode: 'light' },
-  { id: 'sakura', label: 'SAKURA', mode: 'light' },
-  { id: 'matcha', label: 'MATCHA', mode: 'light' },
-  { id: 'midnight', label: 'MIDNIGHT', mode: 'dark' },
-  { id: 'twilight', label: 'TWILIGHT', mode: 'dark' },
-  { id: 'obsidian', label: 'OBSIDIAN', mode: 'dark' },
-];
-
-const THEME_ID_SET = new Set(THEMES.map(t => t.id));
-
-export function isDarkTheme(themeId) {
-  return THEMES.find(t => t.id === themeId)?.mode === 'dark';
-}
-
-export function getThemeCycle(themeCycle) {
-  if (Array.isArray(themeCycle)) {
-    const valid = Array.from(new Set(themeCycle.map(id => String(id).toLowerCase()).filter(id => THEME_ID_SET.has(id))));
-    if (valid.length > 0) return valid;
-  }
-  return THEMES.map(t => t.id);
-}
+import { getUserConfig } from './config.js';
+import { KEY_TRAY_PREFS, broadcastMessage, getStorage } from './sync.js';
 
 export const MAX_PINNED_TRAY = 4;
 
-const KEY_THEME = 'minimal-tonal-bar-theme';
-const KEY_TRAY_PREFS = 'atri-bar-tray-prefs-v2';
 const KEY_TRAY_ORDER = 'atri-bar-tray-order-v1';
 const KEY_TRAY_MODE = 'atri-bar-tray-mode-v1';
 const KEY_TRAY_MODE_BASE = 'atri-bar-tray-mode-base-v1';
-const KEY_UI_CACHE = 'atri-bar-ui-cache-v1';
-
-const DEFAULT_UI_FONT_STACK = "'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif";
-const DEFAULT_MONO_FONT_STACK = "'JetBrains Mono', 'Cascadia Code', 'Sarasa Mono SC', Consolas, monospace";
-const GENERIC_FONTS = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-monospace']);
-const CHANNEL_NAME = 'atri-bar-sync';
 
 const ICON_GC_TTL_MS = 60_000;
 const LATCH_GC_TTL_MS = 30_000;
 
 const REDUNDANT_SYS_RE = /^(扬声器|耳机|speakers|headphones|volume|音量|静音|muted|电池|电源|battery|power|网络|network|internet access|wi-fi|wlan|以太网|ethernet|安全删除硬件|safely remove hardware|输入指示|input indicator|touch keyboard|触摸键盘)/i;
-
-export const DEFAULT_MODULES = {
-  workspaces: true,
-  windowList: true,
-  media: true,
-  clock: true,
-  systray: true,
-  audio: true,
-  network: true,
-  memory: true,
-  cpu: true,
-  gpu: true,
-  battery: true,
-  weather: true,
-  keyboard: false,
-};
-
-export const DEFAULT_CONFIG = {
-  locale: 'auto',
-  density: 'regular',
-  font: 'mono',
-  fontFamily: '',
-  monoFontFamily: '',
-  brandIcon: 'windows',
-  themeCycle: [],
-  autoTheme: {
-    enabled: false,
-    light: 'cloud',
-    dark: 'midnight',
-  },
-  trayMode: 'popover',
-  trayShowCount: false,
-  trayHideSystemIcons: false,
-  memoryDisplay: 'pct',
-  mediaShowControls: true,
-  showAdjacentWorkspaces: true,
-  windowListPush: true,
-  gpuBatteryPollSec: 15,
-  weather: {
-    enabled: true,
-    latitude: null,
-    longitude: null,
-  },
-  modules: { ...DEFAULT_MODULES },
-  apps: {},
-};
-
-function cloneDefaultConfig() {
-  return {
-    ...DEFAULT_CONFIG,
-    themeCycle: [],
-    autoTheme: { ...DEFAULT_CONFIG.autoTheme },
-    weather: { ...DEFAULT_CONFIG.weather },
-    modules: { ...DEFAULT_MODULES },
-    apps: {},
-  };
-}
-
-let cachedUserConfig = loadCachedUiConfig();
-
-let syncChannel = null;
-try {
-  if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-    syncChannel = new BroadcastChannel(CHANNEL_NAME);
-  }
-} catch {
-  syncChannel = null;
-}
-
-function getStorage() {
-  try {
-    return typeof window !== 'undefined' ? window.localStorage : null;
-  } catch {
-    return null;
-  }
-}
-
-function loadCachedUiConfig() {
-  try {
-    const raw = getStorage()?.getItem(KEY_UI_CACHE);
-    if (!raw) return cloneDefaultConfig();
-    const parsed = JSON.parse(raw);
-    return sanitizeConfig(parsed);
-  } catch {
-    return cloneDefaultConfig();
-  }
-}
-
-function sanitizeWeatherConfig(raw) {
-  const w = raw && typeof raw === 'object' ? raw : {};
-  const enabled = w.enabled !== false;
-  const latOk = typeof w.latitude === 'number' && Number.isFinite(w.latitude) && w.latitude >= -90 && w.latitude <= 90;
-  const lonOk = typeof w.longitude === 'number' && Number.isFinite(w.longitude) && w.longitude >= -180 && w.longitude <= 180;
-  return {
-    enabled,
-    latitude: latOk && lonOk ? w.latitude : null,
-    longitude: latOk && lonOk ? w.longitude : null,
-  };
-}
-
-export function buildWeatherProviderConfig(weatherCfg, refreshInterval = 1800000) {
-  const clean = sanitizeWeatherConfig(weatherCfg);
-  if (!clean.enabled) return null;
-  const cfg = { type: 'weather', refreshInterval };
-  if (clean.latitude !== null && clean.longitude !== null) {
-    cfg.latitude = clean.latitude;
-    cfg.longitude = clean.longitude;
-  }
-  return cfg;
-}
-
-function sanitizeAutoThemeConfig(raw) {
-  const a = raw && typeof raw === 'object' ? raw : {};
-  const light = typeof a.light === 'string' && THEME_ID_SET.has(a.light.toLowerCase()) ? a.light.toLowerCase() : 'cloud';
-  const dark = typeof a.dark === 'string' && THEME_ID_SET.has(a.dark.toLowerCase()) ? a.dark.toLowerCase() : 'midnight';
-  return {
-    enabled: Boolean(a.enabled),
-    light,
-    dark,
-  };
-}
-
-function sanitizeModulesConfig(raw) {
-  const m = raw && typeof raw === 'object' ? raw : {};
-  const out = {};
-  for (const [key, defVal] of Object.entries(DEFAULT_MODULES)) {
-    out[key] = typeof m[key] === 'boolean' ? m[key] : defVal;
-  }
-  return out;
-}
-
-export function sanitizeFontFamily(raw) {
-  if (typeof raw !== 'string') return '';
-  const cleaned = raw.replace(/[{};<>\r\n\\]/g, '').trim().slice(0, 120);
-  return cleaned;
-}
-
-export function buildFontStack(custom, fallback) {
-  const clean = sanitizeFontFamily(custom);
-  if (!clean) return '';
-  const names = clean
-    .split(',')
-    .map(part => part.trim().replace(/^['"]+|['"]+$/g, '').trim())
-    .filter(Boolean)
-    .map(name => (GENERIC_FONTS.has(name.toLowerCase()) ? name.toLowerCase() : `'${name.replace(/'/g, '')}'`));
-  if (names.length === 0) return '';
-  return `${names.join(', ')}, ${fallback}`;
-}
-
-export function applyCustomFonts(cfg, rootEl = typeof document !== 'undefined' ? document.documentElement : null, bodyEl = typeof document !== 'undefined' ? document.body : null) {
-  if (!rootEl) return;
-  const uiStack = buildFontStack(cfg?.fontFamily, DEFAULT_UI_FONT_STACK);
-  const monoStack = buildFontStack(cfg?.monoFontFamily, DEFAULT_MONO_FONT_STACK);
-
-  if (uiStack) rootEl.style.setProperty('--font-ui', uiStack);
-  else rootEl.style.removeProperty('--font-ui');
-
-  if (bodyEl) {
-    if (monoStack) bodyEl.style.setProperty('--font-mono', monoStack);
-    else bodyEl.style.removeProperty('--font-mono');
-  }
-}
-
-export function sanitizeConfig(raw) {
-  const cfg = raw && typeof raw === 'object' ? raw : {};
-  const loc = cfg.locale === 'zh' || cfg.locale === 'en' ? cfg.locale : 'auto';
-  const brandIcon = typeof cfg.brandIcon === 'string' && cfg.brandIcon.trim() ? cfg.brandIcon.trim() : 'windows';
-  const themeCycle = Array.isArray(cfg.themeCycle)
-    ? Array.from(new Set(cfg.themeCycle.map(id => String(id).toLowerCase()).filter(id => THEME_ID_SET.has(id))))
-    : [];
-  return {
-    locale: loc,
-    density: cfg.density === 'compact' ? 'compact' : 'regular',
-    font: cfg.font === 'sans' ? 'sans' : 'mono',
-    fontFamily: sanitizeFontFamily(cfg.fontFamily),
-    monoFontFamily: sanitizeFontFamily(cfg.monoFontFamily),
-    brandIcon,
-    themeCycle,
-    autoTheme: sanitizeAutoThemeConfig(cfg.autoTheme),
-    trayMode: cfg.trayMode === 'inline' ? 'inline' : 'popover',
-    trayShowCount: Boolean(cfg.trayShowCount),
-    trayHideSystemIcons: Boolean(cfg.trayHideSystemIcons),
-    memoryDisplay: cfg.memoryDisplay === 'gb' ? 'gb' : 'pct',
-    mediaShowControls: cfg.mediaShowControls !== false,
-    showAdjacentWorkspaces: cfg.showAdjacentWorkspaces !== false,
-    windowListPush: cfg.windowListPush !== false,
-    gpuBatteryPollSec:
-      Number.isFinite(cfg.gpuBatteryPollSec) && cfg.gpuBatteryPollSec >= 3
-        ? Math.min(120, Math.round(cfg.gpuBatteryPollSec))
-        : 15,
-    weather: sanitizeWeatherConfig(cfg.weather),
-    modules: sanitizeModulesConfig(cfg.modules),
-    apps: cfg.apps && typeof cfg.apps === 'object' ? cfg.apps : {},
-  };
-}
-
-export function resolveLocale(setting = cachedUserConfig.locale) {
-  if (setting === 'zh' || setting === 'en') return setting;
-  return typeof navigator !== 'undefined' && /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
-}
-
-export function getUserConfig() {
-  return cachedUserConfig;
-}
-
-export async function loadUserConfig() {
-  const storage = getStorage();
-  try {
-    const res = await fetch('./user-config.json', { cache: 'no-store' });
-    if (res.ok) {
-      const parsed = await res.json();
-      cachedUserConfig = sanitizeConfig(parsed);
-      try {
-        storage?.setItem(
-          KEY_UI_CACHE,
-          JSON.stringify({
-            locale: cachedUserConfig.locale,
-            density: cachedUserConfig.density,
-            font: cachedUserConfig.font,
-            fontFamily: cachedUserConfig.fontFamily,
-            monoFontFamily: cachedUserConfig.monoFontFamily,
-            brandIcon: cachedUserConfig.brandIcon,
-            themeCycle: cachedUserConfig.themeCycle,
-            autoTheme: cachedUserConfig.autoTheme,
-            trayMode: cachedUserConfig.trayMode,
-            trayShowCount: cachedUserConfig.trayShowCount,
-            trayHideSystemIcons: cachedUserConfig.trayHideSystemIcons,
-            memoryDisplay: cachedUserConfig.memoryDisplay,
-            mediaShowControls: cachedUserConfig.mediaShowControls,
-            showAdjacentWorkspaces: cachedUserConfig.showAdjacentWorkspaces,
-            windowListPush: cachedUserConfig.windowListPush,
-            gpuBatteryPollSec: cachedUserConfig.gpuBatteryPollSec,
-            weather: cachedUserConfig.weather,
-            modules: cachedUserConfig.modules,
-          }),
-        );
-      } catch {
-        // Ignore storage failures.
-      }
-      return cachedUserConfig;
-    }
-    if (res.status === 404) {
-      cachedUserConfig = cloneDefaultConfig();
-      try {
-        storage?.removeItem(KEY_UI_CACHE);
-      } catch {
-        // Ignore storage failures.
-      }
-      return cachedUserConfig;
-    }
-  } catch {
-    // Missing or unreadable optional config file; reset to defaults rather than keeping stale cache.
-    cachedUserConfig = cloneDefaultConfig();
-    try {
-      storage?.removeItem(KEY_UI_CACHE);
-    } catch {
-      // Ignore storage failures.
-    }
-  }
-  return cachedUserConfig;
-}
-
-export async function loadUserCustomCss() {
-  if (typeof document === 'undefined' || typeof fetch !== 'function') return false;
-  try {
-    const res = await fetch('./user-custom.css', { cache: 'no-store' });
-    if (!res.ok) return false;
-    const css = await res.text();
-    if (!css.trim()) return false;
-    let styleEl = document.getElementById('user-custom-css');
-    if (!styleEl) {
-      styleEl = document.createElement('style');
-      styleEl.id = 'user-custom-css';
-      document.head.appendChild(styleEl);
-    }
-    styleEl.textContent = css;
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export function loadTrayMode(defaultMode = 'popover') {
   const cleanDefault = defaultMode === 'inline' ? 'inline' : 'popover';
@@ -347,70 +38,24 @@ export function saveTrayMode(mode) {
   const storage = getStorage();
   try {
     storage?.setItem(KEY_TRAY_MODE, clean);
-    storage?.setItem(KEY_TRAY_MODE_BASE, cachedUserConfig.trayMode);
+    storage?.setItem(KEY_TRAY_MODE_BASE, getUserConfig().trayMode);
   } catch {
     // Ignore storage failures.
   }
   return clean;
 }
 
-export function broadcastMessage(msg) {
-  try {
-    syncChannel?.postMessage(msg);
-  } catch {
-    // Ignore channel errors.
-  }
-}
-
-export function onBroadcastMessage(handler) {
-  if (syncChannel) {
-    syncChannel.addEventListener('message', e => handler(e.data));
-  }
-  if (typeof window !== 'undefined') {
-    window.addEventListener('storage', e => {
-      if (e.key === KEY_THEME) {
-        handler({ type: 'THEME_CHANGED', theme: loadTheme() });
-      } else if (e.key === KEY_TRAY_PREFS) {
-        handler({ type: 'TRAY_PREFS_CHANGED', prefs: loadTrayPrefs() });
-      } else if (e.key === 'atri-bar-focus-timer-v1') {
-        handler({ type: 'TIMER_STATE_CHANGED' });
-      }
-    });
-  }
-}
-
-export function loadTheme() {
-  try {
-    const val = getStorage()?.getItem(KEY_THEME);
-    if (THEMES.some(t => t.id === val)) return val;
-  } catch {
-    // Ignore storage failures.
-  }
-  return 'cloud';
-}
-
-export function saveTheme(themeId) {
-  const valid = THEMES.find(t => t.id === themeId) ?? THEMES[0];
-  try {
-    getStorage()?.setItem(KEY_THEME, valid.id);
-  } catch {
-    // Ignore storage failures.
-  }
-  broadcastMessage({ type: 'THEME_CHANGED', theme: valid.id });
-  return valid;
-}
-
 export function loadTrayPrefs() {
   const defaults = {
     pinned: [],
     hidden: [],
-    hideSystemIcons: cachedUserConfig.trayHideSystemIcons,
+    hideSystemIcons: getUserConfig().trayHideSystemIcons,
   };
   try {
     const raw = getStorage()?.getItem(KEY_TRAY_PREFS);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
-    const configHide = cachedUserConfig.trayHideSystemIcons;
+    const configHide = getUserConfig().trayHideSystemIcons;
     const baseChanged =
       typeof parsed.configHideSystemIcons === 'boolean' && parsed.configHideSystemIcons !== configHide;
     return {
@@ -432,7 +77,7 @@ export function saveTrayPrefs(prefs) {
     pinned: Array.from(new Set(prefs.pinned ?? [])).slice(0, MAX_PINNED_TRAY),
     hidden: Array.from(new Set(prefs.hidden ?? [])),
     hideSystemIcons: Boolean(prefs.hideSystemIcons),
-    configHideSystemIcons: cachedUserConfig.trayHideSystemIcons,
+    configHideSystemIcons: getUserConfig().trayHideSystemIcons,
   };
   try {
     getStorage()?.setItem(KEY_TRAY_PREFS, JSON.stringify(clean));

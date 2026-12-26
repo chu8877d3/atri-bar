@@ -1,7 +1,6 @@
 import {
   TIMER_PRESETS,
   buildCalendarGrid,
-  completeTimer,
   formatCalendarHeading,
   formatTimerClock,
   getCalendarWeekdays,
@@ -13,8 +12,8 @@ import {
   saveTimerState,
   shiftMonth,
   startTimer,
-} from './calendar-core.js';
-import { escapeHtml } from './ui-icons.js';
+} from '../shared/calendar-core.js';
+import { escapeHtml } from '../shared/ui-icons.js';
 
 const ICON_CHEVRON_L =
   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>';
@@ -45,15 +44,8 @@ export function createCalendarPanel(containerEl, deps) {
   function ensureTick() {
     if (visible && timerState.status === 'running') {
       if (tickId === null) {
-        tickId = setInterval(() => {
-          if (isTimerFinished(timerState, Date.now())) {
-            timerState = saveTimerState(completeTimer(timerState), true);
-            stopTick();
-            render();
-            return;
-          }
-          updateTimerReadout();
-        }, 250);
+        // The bar commits completion and shows the toast. This tick only paints.
+        tickId = setInterval(updateTimerReadout, 250);
       }
     } else {
       stopTick();
@@ -80,10 +72,6 @@ export function createCalendarPanel(containerEl, deps) {
     const heading = formatCalendarHeading(viewYear, viewMonth, locale);
     const weekdays = getCalendarWeekdays(locale, weekStartsOn);
     const cells = buildCalendarGrid(viewYear, viewMonth, weekStartsOn, today);
-
-    if (isTimerFinished(timerState, Date.now())) {
-      timerState = saveTimerState(completeTimer(timerState), true);
-    }
 
     const remMs = getTimerRemainingMs(timerState, Date.now());
     const timerText = formatTimerClock(remMs);
@@ -201,10 +189,12 @@ export function createCalendarPanel(containerEl, deps) {
       if (timerBtn) {
         const act = timerBtn.dataset.timer;
         if (act === 'toggle') {
+          const now = Date.now();
+          if (isTimerFinished(timerState, now)) return;
           if (timerState.status === 'running') {
-            timerState = saveTimerState(pauseTimer(timerState, Date.now()), true);
+            timerState = saveTimerState(pauseTimer(timerState, now), true);
           } else {
-            timerState = saveTimerState(startTimer(timerState, Date.now()), true);
+            timerState = saveTimerState(startTimer(timerState, now), true);
           }
           render();
         } else if (act === 'reset') {

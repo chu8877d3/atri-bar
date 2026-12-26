@@ -1,26 +1,15 @@
-import { createAudioPanel } from './audio-panel.js';
-import { CALENDAR_POPOVER_SIZE, loadTimerState } from './calendar-core.js';
-import { createCalendarPanel } from './calendar-panel.js';
-import { THEME_POPOVER_SIZE, createThemePanel } from './theme-panel.js';
-import {
-  applyCustomFonts,
-  broadcastMessage,
-  computePopoverDimensions,
-  createTrayProcessor,
-  loadTheme,
-  loadTrayPrefs,
-  loadUserConfig,
-  loadUserCustomCss,
-  onBroadcastMessage,
-  resolveLocale,
-  togglePinTrayKey,
-} from './tray-core.js';
+import { createAudioPanel } from './popover/audio-panel.js';
+import { createCalendarPanel } from './popover/calendar-panel.js';
+import { createThemePanel } from './popover/theme-panel.js';
+import { createTrayPanel } from './popover/tray-panel.js';
+import { CALENDAR_POPOVER_SIZE, loadTimerState } from './shared/calendar-core.js';
+import { applyCustomFonts, loadUserConfig, loadUserCustomCss, resolveLocale } from './shared/config.js';
+import { broadcastMessage, onBroadcastMessage } from './shared/sync.js';
+import { THEME_POPOVER_SIZE, loadTheme } from './shared/theme.js';
 
 const VALID_PANELS = new Set(['tray', 'calendar', 'theme', 'audio']);
 
-let trayPrefs = loadTrayPrefs();
 let locale = resolveLocale();
-let lastTrayOutput = null;
 let lastAudioOutput = null;
 let audioProvider = null;
 let zebarRef = null;
@@ -30,16 +19,12 @@ let isVisible = false;
 let opSeq = 0;
 let shownAt = 0;
 let suppressBlurUntil = 0;
-let lastItemCount = 0;
 let lastAudioSizeKey = '';
 let canWarmHide = true;
 let activeBarId = null;
 let lastAnchorPayload = null;
 
-const processTray = createTrayProcessor(() => {
-  if (lastTrayOutput) renderTray(lastTrayOutput);
-});
-
+let trayPanel = null;
 let calendarPanel = null;
 let themePanel = null;
 let audioPanel = null;
@@ -141,7 +126,7 @@ function getTargetDimensions(panel, payload) {
       height: Number.isFinite(payload?.height) && payload.height > 0 ? payload.height : 220,
     };
   }
-  return computePopoverDimensions(Math.max(1, lastItemCount));
+  return trayPanel.getSize();
 }
 
 function computeClampedPhysRect(panel, scale, payload) {
@@ -252,7 +237,7 @@ async function showPopoverAt(payload) {
     lastAudioSizeKey = sz ? `${sz.width}x${sz.height}` : '';
   } else {
     calendarPanel?.onHide();
-    if (lastTrayOutput) renderTray(lastTrayOutput);
+    trayPanel.render();
   }
 
   const scale =
@@ -334,69 +319,8 @@ async function destroyPopover() {
   }
 }
 
-function renderTray(systrayOutput) {
-  lastTrayOutput = systrayOutput;
-  const gridEl = document.getElementById('tray-grid');
-  const emptyEl = document.getElementById('empty-state');
-  emptyEl.textContent = locale === 'zh' ? '暂无托盘图标' : 'No tray icons';
-
-  const { pinned, overflow } = processTray(systrayOutput?.icons ?? [], trayPrefs);
-  const items = [...pinned, ...overflow];
-  const pinnedSet = new Set(pinned.map(i => i.stableKey));
-
-  const prevCount = lastItemCount;
-  lastItemCount = items.length;
-
-  const { cols } = computePopoverDimensions(items.length);
-  gridEl.style.setProperty('--cols', String(cols));
-
-  if (items.length === 0) {
-    gridEl.innerHTML = '';
-    gridEl.dataset.sig = '';
-    emptyEl.classList.remove('hidden');
-    return;
-  }
-
-  emptyEl.classList.add('hidden');
-
-  const sig = items.map(i => `${i.id}:${i.hash}:${i.url}:${pinnedSet.has(i.stableKey) ? 1 : 0}:${i.tooltip}`).join('|');
-  if (gridEl.dataset.sig !== sig) {
-    gridEl.dataset.sig = sig;
-    const existing = new Map();
-    for (const child of Array.from(gridEl.children)) {
-      existing.set(child.dataset.trayId, child);
-    }
-
-    const nodes = [];
-    for (const item of items) {
-      const isPinned = pinnedSet.has(item.stableKey);
-      let btn = existing.get(item.id);
-      if (!btn) {
-        btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'tile';
-        btn.dataset.trayId = item.id;
-        const img = document.createElement('img');
-        img.className = 'tile-icon';
-        img.alt = '';
-        btn.appendChild(img);
-      }
-      btn.dataset.stableKey = item.stableKey;
-      btn.classList.toggle('pinned', isPinned);
-      btn.title = item.tooltip || item.label || '';
-      const img = btn.firstElementChild;
-      if (img && (img.dataset.hash !== item.hash || img.src !== item.url)) {
-        img.dataset.hash = item.hash;
-        img.src = item.url;
-      }
-      nodes.push(btn);
-    }
-    gridEl.replaceChildren(...nodes);
-  }
-
-  if (prevCount !== items.length && isVisible && activePanel === 'tray') {
-    syncDynamicWindowSize('tray');
-  }
+function reportReady() {
+  broadcastMessage({ type: 'POPOVER_READY', open: isVisible, panel: activePanel, barId: activeBarId });
 }
 
 function bindEvents() {
@@ -406,46 +330,7 @@ function bindEvents() {
     }
   });
 
-  const gridEl = document.getElementById('tray-grid');
-  gridEl.addEventListener('mouseover', e => {
-    const tile = e.target.closest('.tile');
-    if (!tile || tile.contains(e.relatedTarget)) return;
-    lastTrayOutput?.onHoverEnter?.(tile.dataset.trayId);
-  });
-
-  gridEl.addEventListener('mouseout', e => {
-    const tile = e.target.closest('.tile');
-    if (!tile || tile.contains(e.relatedTarget)) return;
-    lastTrayOutput?.onHoverLeave?.(tile.dataset.trayId);
-  });
-
-  gridEl.addEventListener('click', e => {
-    const tile = e.target.closest('.tile');
-    if (!tile) return;
-    const clickSeq = opSeq;
-    lastTrayOutput?.onLeftClick?.(tile.dataset.trayId);
-    setTimeout(() => {
-      if (opSeq === clickSeq && desiredVisible) hidePopover();
-    }, 140);
-  });
-
-  gridEl.addEventListener('contextmenu', e => {
-    const tile = e.target.closest('.tile');
-    if (!tile) return;
-    e.preventDefault();
-    suppressBlurUntil = Date.now() + 900;
-    lastTrayOutput?.onRightClick?.(tile.dataset.trayId);
-  });
-
-  gridEl.addEventListener('auxclick', e => {
-    if (e.button !== 1) return;
-    const tile = e.target.closest('.tile');
-    if (!tile) return;
-    e.preventDefault();
-    trayPrefs = togglePinTrayKey(tile.dataset.stableKey);
-    if (lastTrayOutput) renderTray(lastTrayOutput);
-  });
-
+  trayPanel.bindEvents();
   calendarPanel?.bindEvents();
   themePanel?.bindEvents();
   audioPanel?.bindEvents();
@@ -462,10 +347,11 @@ function bindEvents() {
       applyTheme(msg.theme);
       if (activePanel === 'theme') themePanel?.render();
     } else if (msg.type === 'TRAY_PREFS_CHANGED') {
-      trayPrefs = msg.prefs ?? loadTrayPrefs();
-      if (lastTrayOutput) renderTray(lastTrayOutput);
+      trayPanel.syncPrefs(msg.prefs);
     } else if (msg.type === 'TIMER_STATE_CHANGED') {
       calendarPanel?.syncTimerState(msg.timer ?? loadTimerState());
+    } else if (msg.type === 'POPOVER_QUERY' && zebarRef) {
+      reportReady();
     } else if (msg.type === 'SHOW_POPOVER' || msg.type === 'SHOW_TRAY_POPOVER') {
       showPopoverAt(msg);
     } else if (
@@ -489,30 +375,6 @@ function bindEvents() {
   });
 }
 
-function getPreviewTray() {
-  const dot = (bg, glyph) =>
-    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="${bg}"/><text x="12" y="16" text-anchor="middle" fill="#fff" font-size="12" font-weight="700" font-family="Segoe UI,sans-serif">${glyph}</text></svg>`)}`;
-  trayPrefs = {
-    pinned: ['app:clash verge', 'app:微信'],
-    hidden: [],
-    hideSystemIcons: false,
-  };
-  return {
-    icons: [
-      { id: '1', tooltip: 'Clash Verge', iconUrl: dot('#16b384', 'C') },
-      { id: '2', tooltip: 'WeChat', iconUrl: dot('#22c55e', 'W') },
-      { id: '3', tooltip: 'PowerToys', iconUrl: dot('#0ea5e9', 'P') },
-      { id: '4', tooltip: 'ChatGPT', iconUrl: dot('#10a37f', 'G') },
-      { id: '5', tooltip: 'TranslucentTB', iconUrl: dot('#64748b', 'T') },
-      { id: '6', tooltip: 'GlazeWM', iconUrl: dot('#3b82f6', 'Z') },
-      { id: '7', tooltip: 'Everything', iconUrl: dot('#f59e0b', 'E') },
-      { id: '8', tooltip: 'OneDrive', iconUrl: dot('#38bdf8', 'O') },
-      { id: '9', tooltip: 'Tailscale', iconUrl: dot('#94a3b8', 'S') },
-      { id: '10', tooltip: 'Wallpaper Engine', iconUrl: dot('#8b7af6', 'W') },
-    ],
-  };
-}
-
 async function init() {
   const params = new URLSearchParams(window.location.search);
   const themeParam = params.get('theme');
@@ -527,8 +389,20 @@ async function init() {
   applyFont(fontParam || cfg.font);
   applyCustomFonts(cfg);
   document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
-  trayPrefs = loadTrayPrefs();
 
+  trayPanel = createTrayPanel(document.getElementById('panel-tray'), {
+    getLocale: () => locale,
+    onResize: () => syncDynamicWindowSize('tray'),
+    afterClick() {
+      const seq = opSeq;
+      setTimeout(() => {
+        if (opSeq === seq && desiredVisible) hidePopover();
+      }, 140);
+    },
+    onContextMenu() {
+      suppressBlurUntil = Date.now() + 900;
+    },
+  });
   calendarPanel = createCalendarPanel(document.getElementById('panel-calendar'), {
     getLocale: () => locale,
   });
@@ -540,9 +414,8 @@ async function init() {
   audioPanel = createAudioPanel(document.getElementById('panel-audio'), {
     getLocale: () => locale,
   });
-  bindEvents();
-
   if (params.get('preview') === '1') {
+    bindEvents();
     desiredVisible = true;
     isVisible = true;
     const p = normalizePanel(panelParam);
@@ -554,7 +427,7 @@ async function init() {
     } else if (p === 'audio') {
       audioPanel.render(audioPanel.getPreviewAudio());
     } else {
-      renderTray(getPreviewTray());
+      trayPanel.showPreview();
     }
     return;
   }
@@ -575,9 +448,11 @@ async function init() {
     startHidden = false;
   }
 
-  const trayProvider = zebar.createProvider({ type: 'systray' });
-  trayProvider.onOutput(output => renderTray(output));
-  if (trayProvider.output) renderTray(trayProvider.output);
+  if (cfg.modules.systray !== false) {
+    const trayProvider = zebar.createProvider({ type: 'systray' });
+    trayProvider.onOutput(trayPanel.render);
+    if (trayProvider.output) trayPanel.render(trayProvider.output);
+  }
 
   const onBlur = () => {
     const now = Date.now();
@@ -604,7 +479,6 @@ async function init() {
       await win.hide();
       desiredVisible = false;
       isVisible = false;
-      broadcastMessage({ type: 'POPOVER_READY', open: false, panel: activePanel });
     } catch {
       canWarmHide = false;
       await destroyPopover();
@@ -616,7 +490,10 @@ async function init() {
     shownAt = Date.now();
     applyPanelVisibility('tray');
     triggerPopAnim();
-    broadcastMessage({ type: 'POPOVER_READY', open: true, panel: 'tray' });
+  }
+  bindEvents();
+  reportReady();
+  if (isVisible) {
     try { await widget?.setZOrder?.('top_most'); } catch {}
     try { await win?.setFocus?.(); } catch {}
   }

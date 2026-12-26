@@ -1,18 +1,6 @@
-import { formatWindowLabel, renderAppIconSvg, resolveApp } from './app-registry.js';
-import { ICONS, escapeHtml } from './ui-icons.js';
-import { computeIslandPush, createWindowScroller } from './window-list.js';
-
-export function collectWindows(node, list = []) {
-  if (!node) return list;
-  if (node.type === 'window') {
-    list.push(node);
-    return list;
-  }
-  for (const child of node.children ?? []) {
-    collectWindows(child, list);
-  }
-  return list;
-}
+import { formatWindowLabel, renderAppIconSvg, resolveApp } from '../shared/app-registry.js';
+import { ICONS, escapeHtml } from '../shared/ui-icons.js';
+import { collectWindows, computeIslandPush, createWindowScroller } from './window-list.js';
 
 export function buildDisplayWorkspaces(wm, showAdjacent) {
   const workspaces = wm?.currentWorkspaces ?? [];

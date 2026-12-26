@@ -1,7 +1,5 @@
-import { THEMES, loadTheme, saveTheme } from './tray-core.js';
-import { escapeHtml } from './ui-icons.js';
-
-export const THEME_POPOVER_SIZE = { width: 288, height: 196 };
+import { THEMES, loadTheme, saveTheme } from '../shared/theme.js';
+import { escapeHtml } from '../shared/ui-icons.js';
 
 const THEME_SWATCHES = {
   cloud: { bg: '#ffffff', accent: '#3196ff', ring: 'rgba(15,23,42,0.12)' },
