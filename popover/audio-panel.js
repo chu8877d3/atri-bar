@@ -1,14 +1,11 @@
 import { collectAudioDevices, computeAudioPopoverSize } from '../shared/audio-core.js';
-import { ICONS, escapeHtml } from '../shared/ui-icons.js';
+import { ICONS, escapeHtml, volumeIcon } from '../shared/ui-icons.js';
 
 function volumeIconFor(dev) {
   if (dev.kind === 'recording') {
     return dev.isMuted ? ICONS.micOff : ICONS.mic;
   }
-  if (dev.isMuted || dev.volume === 0) return dev.isMuted ? ICONS.volMute : ICONS.volLow;
-  if (dev.volume < 35) return ICONS.volLow;
-  if (dev.volume < 70) return ICONS.volMid;
-  return ICONS.volHigh;
+  return volumeIcon(dev.volume, dev.isMuted);
 }
 
 export function createAudioPanel(containerEl, deps) {
@@ -120,6 +117,10 @@ export function createAudioPanel(containerEl, deps) {
       const row = slider.closest('.audio-row');
       const pctEl = row?.querySelector('.audio-pct');
       if (pctEl) pctEl.textContent = `${val}%`;
+      const muteBtn = row?.querySelector('.audio-mute-btn');
+      if (muteBtn && row.dataset.audioKind === 'playback' && muteBtn.dataset.muted !== '1') {
+        muteBtn.innerHTML = volumeIcon(val, false);
+      }
 
       if (!lastAudioOutput?.setVolume) return;
       const now = Date.now();

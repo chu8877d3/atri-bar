@@ -75,3 +75,27 @@ test('media-utils rejects generic AUMID false matches and ambiguous browser wind
   });
   assert.equal(valid.length, 2);
 });
+
+test('titles alone and partial process names never authorize a media focus command', () => {
+  const track = { sessionId: 'Spotify.exe', title: 'Night Drive', artist: 'Nobody' };
+  const editor = { processName: 'Code', title: 'Night Drive.txt - Visual Studio Code' };
+  const spotify = { processName: 'Spotify', title: 'Other' };
+  assert.equal(findMediaSourceWindow(track, [editor]), null);
+  assert.equal(findMediaSourceWindow({ title: track.title }, [editor]), null);
+  assert.equal(findMediaSourceWindow({ ...track, sessionId: 'com.example.notspotifyplayer!App' }, [spotify]), null);
+  assert.equal(findMediaSourceWindow(track, [{ processName: 'spotify-helper', title: track.title }]), null);
+});
+
+test('media navigation requires a unique window within the source app', () => {
+  const track = { sessionId: 'chrome.ABC', title: 'Night Drive', artist: 'Artist A' };
+  const doc = { processName: 'Chrome.exe', title: 'Night Drive - Docs' };
+  const video = { processName: 'chrome', title: 'Night Drive - Video' };
+  assert.equal(findMediaSourceWindow(track, [doc, video]), null);
+  video.title += ' - Artist A';
+  assert.equal(findMediaSourceWindow(track, [doc, video]), video);
+  const players = [{ processName: 'potplayermini', title: 'One' }, { processName: 'PotPlayerMini64', title: 'Two' }];
+  assert.equal(findMediaSourceWindow({ ...track, sessionId: 'PotPlayerMini.exe' }, players), null);
+  assert.equal(findMediaSourceWindow({ ...track, sessionId: 'PotPlayerMini.exe' }, players.slice(1)), players[1]);
+  assert.equal(findMediaSourceWindow({ ...track, sessionId: 'MSEdge.UserData.Profile1' },
+    [{ processName: 'msedge', title: 'Other' }])?.processName, 'msedge');
+});

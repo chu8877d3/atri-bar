@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDisplayWorkspaces } from '../bar/wm-panel.js';
+import { buildDisplayWorkspaces, summarizeWorkspaceApps } from '../bar/wm-panel.js';
 import { collectWindows, computeIslandPush, createWindowScroller } from '../bar/window-list.js';
+
+test('workspace badges count distinct identities even when icons or initials match', () => {
+  const summary = (...names) => summarizeWorkspaceApps(names.map(processName => ({ processName })));
+  const browsers = summary('chrome', 'Chrome.exe', 'msedge', 'firefox');
+  assert.deepEqual(browsers.appNames, ['Chrome', 'Edge', 'Firefox']);
+  assert.equal(browsers.visibleApps.length, 1);
+  assert.equal(browsers.extraCount, 2);
+  assert.equal(summary('Weixin', 'WeChat').extraCount, 0);
+  assert.equal(summary('ZebraTool', 'ZincTool', 'ZincTool', 'Weixin').extraCount, 1);
+  assert.equal(summary('Chrome', 'Code', 'Excel').visibleApps.length, 2);
+});
 
 // Model a WebView that rounds scroll offsets to whole CSS pixels.
 function fixture(hz, initial = 0) {

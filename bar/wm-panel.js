@@ -58,6 +58,23 @@ export function buildDisplayWorkspaces(wm, showAdjacent) {
   return { activeWs, displayWorkspaces: out };
 }
 
+export function summarizeWorkspaceApps(windows) {
+  const names = new Map();
+  const icons = new Map();
+  for (const win of windows) {
+    const app = resolveApp(win);
+    if (names.has(app.id)) continue;
+    names.set(app.id, app.name);
+    const iconSig = app.iconKind === 'vector' ? `v:${app.iconType}` : `m:${app.monogram}`;
+    if (icons.size < 2 && !icons.has(iconSig)) icons.set(iconSig, { app, iconSig });
+  }
+  return {
+    appNames: [...names.values()],
+    visibleApps: [...icons.values()],
+    extraCount: names.size - icons.size,
+  };
+}
+
 export function createWmPanel(deps) {
   let windowById = new Map();
   let lastGlazeWmRef = null;
@@ -67,7 +84,6 @@ export function createWmPanel(deps) {
   let widthAnimation = null;
   let layoutFrame = null;
   let revealPending = false;
-  const closedWindowIds = new Set();
   const left = document.getElementById('island-left');
   const center = document.getElementById('island-center');
   const right = document.getElementById('island-right');
@@ -217,25 +233,13 @@ export function createWmPanel(deps) {
       controlsEl.dataset.sig = '';
       if (lastGlazeWmRef) resetWindowList();
       lastGlazeWmRef = null;
-      closedWindowIds.clear();
       divWin.classList.add('hidden');
       listEl.classList.add('hidden');
       windowById.clear();
       return;
     }
 
-    if (wm !== lastGlazeWmRef) {
-      lastGlazeWmRef = wm;
-      if (closedWindowIds.size > 0) {
-        const liveIds = new Set((wm.allWindows ?? []).map(w => w.id));
-        for (const id of Array.from(closedWindowIds)) {
-          if (!liveIds.has(id) || wm.focusedContainer?.id === id) {
-            closedWindowIds.delete(id);
-          }
-        }
-      }
-    }
-
+    lastGlazeWmRef = wm;
     const cfg = deps.getUserConfig();
     const modules = cfg.modules ?? {};
     const { activeWs, displayWorkspaces } = buildDisplayWorkspaces(wm, cfg.showAdjacentWorkspaces);
@@ -246,41 +250,27 @@ export function createWmPanel(deps) {
       wsEl.classList.add('hidden');
     } else {
       wsEl.classList.remove('hidden');
-      const wsMeta = displayWorkspaces.map(ws => {
-        const wins = ws.isVirtualEmpty ? [] : collectWindows(ws).filter(w => !closedWindowIds.has(w.id));
-        const seenIconKeys = new Set();
-        const uniqueApps = [];
-        for (const w of wins) {
-          const app = resolveApp(w);
-          const iconSig = app.iconKind === 'vector' ? `v:${app.iconType}` : `m:${app.monogram}`;
-          if (!seenIconKeys.has(iconSig)) {
-            seenIconKeys.add(iconSig);
-            uniqueApps.push({ app, iconSig });
-          }
-        }
-        const appNames = wins.map(w => resolveApp(w).name);
-        return { ws, wins, uniqueApps, appNames };
-      });
+      const wsMeta = displayWorkspaces.map(ws => ({
+        ws, ...summarizeWorkspaceApps(ws.isVirtualEmpty ? [] : collectWindows(ws)),
+      }));
 
       const wsSig = `${strings.locale}|${wsMeta
         .map(
-          ({ ws, wins, uniqueApps, appNames }) =>
-            `${ws.name}:${ws.displayName ?? ''}:${ws.hasFocus ? 1 : 0}:${ws.isDisplayed ? 1 : 0}:${ws.isVirtualEmpty ? 1 : 0}:${wins.length}:${uniqueApps.map(u => u.iconSig).join(',')}:${appNames.join(',')}`,
+          ({ ws, visibleApps, extraCount, appNames }) =>
+            `${ws.name}:${ws.displayName ?? ''}:${ws.hasFocus ? 1 : 0}:${ws.isDisplayed ? 1 : 0}:${ws.isVirtualEmpty ? 1 : 0}:${extraCount}:${visibleApps.map(u => u.iconSig).join(',')}:${appNames.join(',')}`,
         )
         .join('|')}`;
 
       if (wsEl.dataset.sig !== wsSig) {
         wsEl.dataset.sig = wsSig;
         wsEl.innerHTML = wsMeta
-          .map(({ ws, uniqueApps, appNames }) => {
+          .map(({ ws, visibleApps, extraCount, appNames }) => {
             const classes = ['workspace'];
             if (ws.hasFocus) classes.push('focused');
             if (ws.isDisplayed) classes.push('displayed');
             if (ws.isVirtualEmpty) classes.push('empty');
             const label = escapeHtml(ws.displayName ?? ws.name);
             const nameAttr = escapeHtml(ws.name);
-            const visibleApps = uniqueApps.slice(0, 2);
-            const extraCount = Math.max(0, uniqueApps.length - 2);
             const iconsHtml =
               visibleApps.length > 0
                 ? `<span class="ws-icons">${visibleApps.map(u => renderAppIconSvg(u.app, 10)).join('')}${extraCount > 0 ? `<span class="ws-more">+${extraCount}</span>` : ''}</span>`
@@ -318,11 +308,10 @@ export function createWmPanel(deps) {
       controlsEl.innerHTML = ctrlParts.join('');
     }
 
-    let activeWindows = collectWindows(activeWs).filter(w => !closedWindowIds.has(w.id));
+    let activeWindows = collectWindows(activeWs);
     if (
       activeWindows.length === 0 &&
       wm.focusedContainer?.type === 'window' &&
-      !closedWindowIds.has(wm.focusedContainer.id) &&
       activeWs &&
       wm.focusedWorkspace?.id === activeWs.id
     ) {
@@ -376,9 +365,7 @@ export function createWmPanel(deps) {
       .join('|')}`;
 
     const widths = deps.getDensity() === 'compact' ? [148, 108, 84, 70] : [185, 136, 104, 84];
-    const maxW = widths[Math.min(widths.length - 1, Math.max(0, activeWindows.length - 1))];
     if (listEl.dataset.sig !== winSig) {
-      listEl.style.setProperty('--win-max-w', `${maxW}px`);
       listEl.dataset.sig = winSig;
       listEl.innerHTML = renderedMeta
         .map(({ win, app, label, isFocused, stateType }) => {
@@ -393,7 +380,9 @@ export function createWmPanel(deps) {
           ].join('\n');
 
           const text = winExpanded && win.title?.trim() ? win.title : label;
-          return `<button type="button" class="${classes.join(' ')}" data-win-id="${escapeHtml(win.id)}" title="${escapeHtml(tip)}">${renderAppIconSvg(app, 13)}<span class="win-title" data-label="${escapeHtml(label)}">${escapeHtml(text)}</span></button>`;
+          // Only shorten per-window titles when the same app has several windows.
+          const maxW = widths[Math.min(widths.length, appCounts.get(app.id)) - 1];
+          return `<button type="button" class="${classes.join(' ')}" style="--win-max-w:${maxW}px" data-win-id="${escapeHtml(win.id)}" title="${escapeHtml(tip)}">${renderAppIconSvg(app, 13)}<span class="win-title" data-label="${escapeHtml(label)}">${escapeHtml(text)}</span></button>`;
         })
         .join('');
       divWin.classList.remove('hidden');
@@ -459,15 +448,11 @@ export function createWmPanel(deps) {
       const winBtn = e.target.closest('[data-win-id]');
       if (winBtn && lastOutput?.glazewm) {
         e.preventDefault();
-        const id = winBtn.dataset.winId;
-        closedWindowIds.add(id);
-        render(lastOutput);
+        // The application may cancel a close. Only remove it on a GlazeWM update.
         try {
-          await lastOutput.glazewm.runCommand('close', id);
+          await lastOutput.glazewm.runCommand('close', winBtn.dataset.winId);
         } catch {
-          closedWindowIds.delete(id);
-          const fresh = deps.getLastOutput();
-          if (fresh) render(fresh);
+          // A window that closed just before the click may already be gone.
         }
       }
     });

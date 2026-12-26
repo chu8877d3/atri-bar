@@ -116,6 +116,8 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
 
 Available `icon` keys: `ai`, `code`, `terminal`, `browser`, `chat`, `folder`, `media`, `game`, `doc`, `shield`, `creative`, `settings`, `default`.
 
+You can set `name` and `icon` independently. If you only set an icon, the bar keeps the built-in name or checks the executable's description and product name. When that information is unavailable, it uses the process name. If the process name is missing too, it shows a short window title.
+
 You can also add a gitignored `user-custom.css` file in the `atri-bar` directory to override CSS variables or styles locally without conflicting with updates.
 
 ### GlazeWM Top Gap
@@ -134,10 +136,10 @@ Without GlazeWM, select the `standalone` or `standalone-compact` preset in Zebar
 All modules follow one interaction grammar: **left-click** opens a panel (or primary action), **right-click** runs a quick toggle, **middle-click** triggers a direct power shortcut, and **scroll wheel** adjusts or steps through values.
 
 - **Left brand icon**: Left-click opens the theme picker; right-click toggles `light` / `dark`; scroll wheel cycles themes.
-- **Workspaces**: Left-click to focus; scroll wheel to switch active workspaces.
+- **Workspaces** Left-click to focus or scroll to switch workspaces. The `+N` badge counts additional apps, including those that share an icon.
 - **Window list**: Left-click to focus or minimize; right-click to toggle centered floating; middle-click to close.
   When the list overflows, scroll with the wheel or click `›` to show full titles. Switching workspaces collapses the list.
-- **Media & clock**: Left-click clock opens the calendar and focus timer; right-click clock toggles seconds; middle-click clock starts/pauses the timer. Click media title to focus its source window; hover long titles to scroll; right-click or scroll wheel to switch SMTC sources; middle-click to play/pause.
+- **Media & clock** Left-click the clock for the calendar and focus timer, right-click to toggle seconds, or middle-click to start or pause the timer. Click a media title to focus its source when one window can be identified. Hover to scroll long titles, right-click or scroll to switch sources, or middle-click to play or pause.
 - **System tray (`⌄`)**: Left-click to open/close; right-click `⌄` to switch between floating popover and inline drawer; middle-click any tray icon to pin/unpin (up to 4).
 - **Audio**: Left-click opens the audio & microphone mixer; right-click mutes playback; middle-click mutes the default microphone; scroll wheel adjusts volume.
 - **Network**: Left-click to cycle between download rate, download + upload rate, and local IPv4 address.

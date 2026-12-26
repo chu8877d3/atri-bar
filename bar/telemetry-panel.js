@@ -8,6 +8,7 @@ import {
   formatDurationMs,
   formatRate,
   getWeatherIcon,
+  volumeIcon,
   wifiIcon,
 } from '../shared/ui-icons.js';
 
@@ -128,15 +129,6 @@ export function createTelemetryPanel(deps) {
     if (el.dataset.sig === sig) return;
     el.dataset.sig = sig;
 
-    let icon = ICONS.volHigh;
-    if (isMuted || vol === 0) {
-      icon = isMuted ? ICONS.volMute : ICONS.volLow;
-    } else if (vol < 35) {
-      icon = ICONS.volLow;
-    } else if (vol < 70) {
-      icon = ICONS.volMid;
-    }
-
     el.className = `module interactive ${isMuted ? 'muted' : 'state-blush'}${popoverOpen ? ' popover-open' : ''}`;
     if (popoverOpen) {
       el.removeAttribute('title');
@@ -144,8 +136,8 @@ export function createTelemetryPanel(deps) {
       el.title = strings.audioTip(dev.name, isMuted, vol, micMuted, hasMic);
     }
     const barWidth = isMuted ? 0 : vol;
-    const micDot = micMuted ? '<span class="mic-muted-dot" aria-hidden="true"></span>' : '';
-    el.innerHTML = `${icon}<span class="vol-track"><span class="vol-fill" style="width:${barWidth}%"></span></span><span class="vol-val">${isMuted ? 'MUTE' : `${vol}%`}</span>${micDot}`;
+    const micIcon = micMuted ? ICONS.micOff : '';
+    el.innerHTML = `${volumeIcon(vol, isMuted)}<span class="vol-track"><span class="vol-fill" style="width:${barWidth}%"></span></span><span class="vol-val">${isMuted ? 'MUTE' : `${vol}%`}</span>${micIcon}`;
   }
 
   function renderNetwork(output) {
@@ -401,7 +393,7 @@ export function createTelemetryPanel(deps) {
     const isCharging = Boolean(bat.isCharging);
     const isFull = bat.state === 'full';
 
-    const sig = `${strings.locale}|${pct}|${isCharging ? 1 : 0}|${bat.state ?? ''}|${bat.chargeTime ?? ''}|${bat.remainingTime ?? ''}|${deps.getTheme()}`;
+    const sig = `${strings.locale}|${pct}|${isCharging ? 1 : 0}|${bat.state ?? ''}|${bat.chargeTime ?? ''}|${bat.remainingTime ?? ''}`;
     if (el.dataset.sig === sig) return;
     el.dataset.sig = sig;
 
@@ -421,7 +413,7 @@ export function createTelemetryPanel(deps) {
 
     el.className = `module ${state}`;
     el.title = tipParts.join('\n');
-    el.innerHTML = `<span class="battery-wrap">${batteryIcon(pct, isCharging || isFull, deps.getTheme())}<span class="pct-val">${pct}%</span></span>`;
+    el.innerHTML = `<span class="battery-wrap">${batteryIcon(pct, isCharging)}<span class="pct-val">${pct}%</span></span>`;
   }
 
   function renderWeather(output) {
@@ -580,7 +572,6 @@ export function createTelemetryPanel(deps) {
 
   return {
     render,
-    renderBattery,
     renderPreview,
     startGpuMonitor: monitor.start,
     syncMemoryDefault,

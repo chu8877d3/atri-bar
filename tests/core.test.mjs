@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStrings } from '../shared/i18n.js';
-import { formatRate, formatDurationMs, buildSparkPaths, escapeHtml, renderBrandIcon, parseLocalBrandAsset } from '../shared/ui-icons.js';
+import {
+  APP_ICON_BODIES, renderAppIconSvg, renderBrandIcon, parseLocalBrandAsset,
+  formatRate, formatDurationMs, buildSparkPaths, escapeHtml,
+} from '../shared/ui-icons.js';
 import { THEMES, isDarkTheme, getThemeCycle } from '../shared/theme.js';
 import {
   DEFAULT_CONFIG, sanitizeConfig, buildWeatherProviderConfig, loadUserConfig,
@@ -173,6 +176,20 @@ test('weather config passthrough validates coordinates and respects enabled flag
   assert.deepEqual(partial.weather, { enabled: true, latitude: null, longitude: null });
   const oob = sanitizeConfig({ weather: { latitude: 95, longitude: 120 } });
   assert.deepEqual(oob.weather, { enabled: true, latitude: null, longitude: null });
+});
+
+test('app icons fit both slots and unknown types keep the escaped monogram', () => {
+  for (const iconType of Object.keys(APP_ICON_BODIES)) {
+    for (const size of [10, 13]) {
+      const svg = renderAppIconSvg({ iconKind: 'vector', iconType }, size);
+      assert.ok(svg.includes(`width="${size}" height="${size}"`));
+      assert.ok(svg.includes('currentColor'));
+      assert.doesNotMatch(svg, /<text|undefined|NaN/);
+    }
+  }
+  const fallback = renderAppIconSvg({ iconKind: 'vector', iconType: 'constructor', monogram: '<' });
+  assert.match(fallback, /&lt;<\/text>/);
+  assert.match(renderAppIconSvg({ monogram: '图' }, 10), /图<\/text>/);
 });
 
 test('themes, brand icons, auto theme and module settings', () => {

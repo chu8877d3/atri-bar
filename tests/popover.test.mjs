@@ -77,6 +77,40 @@ test('a cancelled request does not reopen the popover on READY', async t => {
   assert.equal(sent.some(m => m.type === 'SHOW_POPOVER'), false);
 });
 
+test('a dead popover is queried, restarted once and shown at the original request', async t => {
+  const { a, starts } = setup(t);
+  await a.handleBroadcast({ type: 'POPOVER_READY', open: false });
+  await a.togglePanel('calendar');
+  t.mock.timers.tick(2000);
+  assert.equal(sent.at(-1).type, 'POPOVER_QUERY');
+  assert.equal(starts(), 0);
+  t.mock.timers.tick(2000);
+  assert.equal(starts(), 1);
+  await a.handleBroadcast({ type: 'POPOVER_READY', open: false });
+  assert.deepEqual(sent.filter(m => m.type === 'SHOW_POPOVER').map(m => m.panel), ['calendar', 'calendar']);
+  // Even if the replacement stops answering, do not enter a restart loop.
+  t.mock.timers.tick(2000);
+  t.mock.timers.tick(2000);
+  t.mock.timers.tick(9000);
+  assert.equal(starts(), 1);
+});
+
+test('a delayed reply or cancelled show cancels crash recovery', async t => {
+  const { a, starts } = setup(t);
+  await a.handleBroadcast({ type: 'POPOVER_READY', open: false });
+  await a.togglePanel('calendar');
+  t.mock.timers.tick(2000);
+  await a.handleBroadcast({ type: 'POPOVER_READY', open: true, panel: 'calendar', barId: 'A' });
+  t.mock.timers.tick(2000);
+  assert.equal(a.getOpenPanel(), 'calendar');
+  await a.togglePanel('audio');
+  t.mock.timers.tick(2000);
+  a.hideIfOpen('audio');
+  t.mock.timers.tick(4000);
+  assert.equal(starts(), 0);
+  assert.equal(sent.filter(m => m.type === 'SHOW_POPOVER').length, 2);
+});
+
 test('popover anchors stay within the current monitor', () => {
   assert.equal(clampPopoverPhysX(20, 300, 0, 2560, 4), 4);
   assert.equal(clampPopoverPhysX(2550, 300, 0, 2560, 4), 2256);
