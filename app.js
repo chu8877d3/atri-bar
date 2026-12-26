@@ -463,7 +463,9 @@ async function init() {
   zebarRef = zebar;
 
   configureNativeMetaProbe(zebar, () => {
-    if (lastOutput) wmPanel.render(lastOutput);
+    if (!lastOutput) return;
+    wmPanel.render(lastOutput);
+    mediaPanel.render(lastOutput);
   });
 
   const mods = userConfig.modules ?? {};

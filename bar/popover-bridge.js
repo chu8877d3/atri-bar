@@ -2,6 +2,7 @@ import { broadcastMessage } from '../shared/sync.js';
 
 const POPOVER_PREWARM_LOCK_KEY = 'atri-bar-popover-prewarm-lock';
 const STARTUP_TIMEOUT = 8000;
+const RESPONSE_TIMEOUT = 1200;
 
 export function clampPopoverPhysX(anchorPhysX, physW, barPhysX, barPhysW, margin = 4) {
   const minX = barPhysX + margin;
@@ -14,6 +15,7 @@ export function createPopoverBridge(deps) {
   let openPanel = null;
   let waitingUntil = 0;
   let pendingShow = null;
+  let responseTimer = null;
   let toggleLockUntil = 0;
   const stateListeners = new Set();
 
@@ -140,8 +142,14 @@ export function createPopoverBridge(deps) {
     } catch {
       if (waitingUntil !== attempt) return;
       finishStartup();
-      pendingShow = null;
+      clearRequest();
     }
+  }
+
+  function clearRequest() {
+    clearTimeout(responseTimer);
+    responseTimer = null;
+    pendingShow = null;
   }
 
   async function showPending() {
@@ -150,22 +158,34 @@ export function createPopoverBridge(deps) {
     const size = typeof req.getSize === 'function' ? req.getSize() : req.size;
     const anchorEl = typeof req.getAnchorEl === 'function' ? req.getAnchorEl() : req.anchorEl;
     const pos = await computeAnchor(anchorEl, size);
-    if (pendingShow !== req) return;
-    pendingShow = null;
+    if (pendingShow !== req || responseTimer !== null) return;
     broadcastMessage({
       type: 'SHOW_POPOVER',
       panel: req.panel,
       ...pos,
     });
+    // A crashed WebView cannot send CLOSED. Check once before replacing it.
+    responseTimer = setTimeout(() => {
+      broadcastMessage({ type: 'POPOVER_QUERY' });
+      responseTimer = setTimeout(() => {
+        clearRequest();
+        popoverAlive = false;
+        openPanel = null;
+        notifyState();
+        if (req.retried) return;
+        pendingShow = { ...req, retried: true };
+        prewarm();
+      }, RESPONSE_TIMEOUT);
+    }, RESPONSE_TIMEOUT);
   }
 
   async function togglePanel(panel, getAnchorEl, getSize) {
     const now = Date.now();
     if (now < toggleLockUntil) return;
     toggleLockUntil = now + 240;
+    clearRequest();
 
     if (openPanel === panel) {
-      pendingShow = null;
       broadcastMessage({ type: 'HIDE_POPOVER', barId: deps.barId });
       openPanel = null;
       notifyState();
@@ -178,7 +198,7 @@ export function createPopoverBridge(deps) {
   }
 
   function hideIfOpen(panel = null) {
-    if (!panel || pendingShow?.panel === panel) pendingShow = null;
+    if (!panel || pendingShow?.panel === panel) clearRequest();
     if (!openPanel) return;
     if (panel && openPanel !== panel) return;
     broadcastMessage({ type: 'HIDE_POPOVER', barId: deps.barId });
@@ -192,7 +212,8 @@ export function createPopoverBridge(deps) {
     ) {
       finishStartup();
       popoverAlive = true;
-      if (pendingShow) return showPending();
+      if (pendingShow && responseTimer === null) return showPending();
+      clearRequest();
       if (!msg.barId || msg.barId === deps.barId) {
         const nextPanel = msg.open ? (msg.panel || 'tray') : null;
         if (!nextPanel && openPanel) {
@@ -208,14 +229,14 @@ export function createPopoverBridge(deps) {
       finishStartup();
       popoverAlive = false;
       openPanel = null;
-      pendingShow = null;
+      clearRequest();
       toggleLockUntil = Date.now() + 240;
       notifyState();
     }
   }
 
   function cleanup() {
-    pendingShow = null;
+    clearRequest();
     finishStartup();
     broadcastMessage({ type: 'DESTROY_POPOVER', barId: deps.barId });
   }
