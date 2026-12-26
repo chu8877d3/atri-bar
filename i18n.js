@@ -95,6 +95,8 @@ export function createStrings(locale) {
     wmTilingH: isZh ? '平铺方向：水平（点击切换）' : 'Tiling: Horizontal (click to toggle)',
     wmTilingV: isZh ? '平铺方向：垂直（点击切换）' : 'Tiling: Vertical (click to toggle)',
     winState: state => (isZh ? WINDOW_STATES.zh[state] : WINDOW_STATES.en[state]) ?? state,
+    winExpand: isZh ? '展开全部窗口标题' : 'Expand all window titles',
+    winCollapse: isZh ? '收起窗口列表' : 'Collapse window list',
     winHints: isZh
       ? '左键聚焦/最小化 · 中键关闭 · 右键居中浮动'
       : 'Left-click focus/min · Middle-click close · Right-click float',

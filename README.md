@@ -73,6 +73,7 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
   "memoryDisplay": "pct",
   "mediaShowControls": true,
   "showAdjacentWorkspaces": true,
+  "windowListPush": true,
   "gpuBatteryPollSec": 15,
   "weather": {
     "enabled": true,
@@ -107,6 +108,7 @@ Copy `user-config.example.json` to `user-config.json` in the `atri-bar` director
 | `memoryDisplay` | `"pct"` \| `"gb"` | `"pct"` | Default memory unit (`%` or used `GB`; also clickable on the bar) |
 | `mediaShowControls` | `true` \| `false` | `true` | Show prev/play/next buttons on the media capsule (middle-click still toggles play/pause when hidden) |
 | `showAdjacentWorkspaces` | `true` \| `false` | `true` | Show immediate empty neighbor workspaces (`N - 1`, `N + 1`) for mouse-only navigation |
+| `windowListPush` | `true` \| `false` | `true` | Let expanded window titles push the clock and status indicators to the right, possibly off screen. Set to `false` to keep them in place. |
 | `gpuBatteryPollSec` | `3`–`120` | `15` | `nvidia-smi` polling interval in seconds while on battery |
 | `weather` | object | `{ enabled: true, latitude: null, longitude: null }` | Pass optional fixed coordinates directly to Zebar's weather provider (leave `null` for IP geolocation, or set `enabled: false` to disable) |
 | `modules` | object | all `true` except `keyboard: false` | Toggle individual modules (`workspaces`, `windowList`, `media`, `clock`, `systray`, `audio`, `network`, `memory`, `cpu`, `gpu`, `battery`, `weather`, `keyboard`) |
@@ -134,6 +136,7 @@ All modules follow one interaction grammar: **left-click** opens a panel (or pri
 - **Left brand icon**: Left-click opens the theme picker; right-click toggles `light` / `dark`; scroll wheel cycles themes.
 - **Workspaces**: Left-click to focus; scroll wheel to switch active workspaces.
 - **Window list**: Left-click to focus or minimize; right-click to toggle centered floating; middle-click to close.
+  When the list overflows, scroll with the wheel or click `›` to show full titles. Switching workspaces collapses the list.
 - **Media & clock**: Left-click clock opens the calendar and focus timer; right-click clock toggles seconds; middle-click clock starts/pauses the timer. Click media title to focus its source window; hover long titles to scroll; right-click or scroll wheel to switch SMTC sources; middle-click to play/pause.
 - **System tray (`⌄`)**: Left-click to open/close; right-click `⌄` to switch between floating popover and inline drawer; middle-click any tray icon to pin/unpin (up to 4).
 - **Audio**: Left-click opens the audio & microphone mixer; right-click mutes playback; middle-click mutes the default microphone; scroll wheel adjusts volume.

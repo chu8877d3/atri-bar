@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { computeIslandPush, createWindowScroller } from '../window-list.js';
+
+// Model a WebView that rounds scroll offsets to whole CSS pixels.
+function fixture(hz, initial = 0) {
+  let now = 0;
+  let pending = null;
+  let offset = initial;
+  const list = {
+    clientWidth: 300,
+    scrollWidth: 900,
+    get scrollLeft() {
+      return Math.min(offset, this.scrollWidth - this.clientWidth);
+    },
+    set scrollLeft(value) {
+      offset = Math.round(value);
+    },
+  };
+  const scroll = createWindowScroller(list, {
+    performance: { now: () => now },
+    requestAnimationFrame(callback) {
+      assert.equal(pending, null);
+      pending = callback;
+      return 0;
+    },
+    cancelAnimationFrame() {
+      pending = null;
+    },
+  });
+  function tick() {
+    const callback = pending;
+    pending = null;
+    now += 1000 / hz;
+    callback(now);
+  }
+  function settle() {
+    for (let n = 0; n < hz * 2 && pending; n++) tick();
+    assert.equal(pending, null, 'scrolling must settle');
+    return list.scrollLeft;
+  }
+  return { list, scroll, tick, settle, idle: () => pending === null };
+}
+
+for (const hz of [60, 120, 144, 240]) {
+  test(`wheel settles on an integer scroll surface at ${hz} Hz`, () => {
+    const { scroll, settle } = fixture(hz);
+    scroll.wheel(100);
+    assert.equal(settle(), 55);
+  });
+}
+
+test('equal opposite wheel events cancel the pending frame at a nonzero position', () => {
+  const { scroll, idle, settle } = fixture(144, 100);
+  scroll.wheel(100);
+  scroll.wheel(-100);
+  assert.ok(idle());
+  assert.equal(settle(), 100);
+});
+
+test('a closing window or growing viewport clamps the active scroll target', () => {
+  const { list, scroll, tick, settle } = fixture(144);
+  scroll.scrollTo(250);
+  tick();
+  list.scrollWidth = 380;
+  assert.equal(settle(), 80);
+  scroll.wheel(-100);
+  tick();
+  list.clientWidth = 380;
+  assert.equal(settle(), 0);
+});
+
+test('a workspace change cancels motion and discards queued wheel input', () => {
+  const { list, scroll, tick, idle, settle } = fixture(60);
+  scroll.wheel(500);
+  tick();
+  scroll.stop();
+  assert.ok(idle());
+  list.scrollLeft = 0;
+  scroll.wheel(100);
+  assert.equal(settle(), 55);
+});
+
+test('only actual overlap pushes islands, and a hidden center adds no extra gap', () => {
+  assert.deepEqual(computeIslandPush(260, 8, 300, 100, 500), { center: 0, right: 0 });
+  assert.deepEqual(computeIslandPush(450, 8, 300, 100, 500), { center: 158, right: 66 });
+  assert.deepEqual(computeIslandPush(510, 8, 0, 0, 500), { center: 0, right: 18 });
+});

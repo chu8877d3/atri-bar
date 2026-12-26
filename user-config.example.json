@@ -17,6 +17,7 @@
   "memoryDisplay": "pct",
   "mediaShowControls": true,
   "showAdjacentWorkspaces": true,
+  "windowListPush": true,
   "gpuBatteryPollSec": 15,
   "weather": {
     "enabled": true,
