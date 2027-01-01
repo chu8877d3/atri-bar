@@ -280,6 +280,13 @@ export function createWmPanel(deps) {
             return `<button type="button" class="${classes.join(' ')}" data-ws="${nameAttr}" title="${escapeHtml(tip)}"><span>${label}</span>${iconsHtml}</button>`;
           })
           .join('');
+        requestAnimationFrame(() => {
+          const focusedBtn = wsEl.querySelector('.workspace.focused');
+          focusedBtn?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+          const maxScroll = wsEl.scrollWidth - wsEl.clientWidth;
+          wsEl.classList.toggle('fade-left', wsEl.scrollLeft > 2);
+          wsEl.classList.toggle('fade-right', maxScroll > 2 && wsEl.scrollLeft < maxScroll - 2);
+        });
       }
     }
 
