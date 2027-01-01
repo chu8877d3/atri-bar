@@ -84,6 +84,7 @@ export function createWmPanel(deps) {
   let widthAnimation = null;
   let layoutFrame = null;
   let revealPending = false;
+  const closedWindowIds = new Set();
   const left = document.getElementById('island-left');
   const center = document.getElementById('island-center');
   const right = document.getElementById('island-right');
@@ -233,13 +234,24 @@ export function createWmPanel(deps) {
       controlsEl.dataset.sig = '';
       if (lastGlazeWmRef) resetWindowList();
       lastGlazeWmRef = null;
+      closedWindowIds.clear();
       divWin.classList.add('hidden');
       listEl.classList.add('hidden');
       windowById.clear();
       return;
     }
 
-    lastGlazeWmRef = wm;
+    if (wm !== lastGlazeWmRef) {
+      lastGlazeWmRef = wm;
+      if (closedWindowIds.size > 0) {
+        const liveIds = new Set((wm.allWindows ?? []).map(w => w.id));
+        for (const id of Array.from(closedWindowIds)) {
+          if (!liveIds.has(id) || wm.focusedContainer?.id === id) {
+            closedWindowIds.delete(id);
+          }
+        }
+      }
+    }
     const cfg = deps.getUserConfig();
     const modules = cfg.modules ?? {};
     const { activeWs, displayWorkspaces } = buildDisplayWorkspaces(wm, cfg.showAdjacentWorkspaces);
@@ -251,7 +263,10 @@ export function createWmPanel(deps) {
     } else {
       wsEl.classList.remove('hidden');
       const wsMeta = displayWorkspaces.map(ws => ({
-        ws, ...summarizeWorkspaceApps(ws.isVirtualEmpty ? [] : collectWindows(ws)),
+        ws,
+        ...summarizeWorkspaceApps(
+          ws.isVirtualEmpty ? [] : collectWindows(ws).filter(w => !closedWindowIds.has(w.id)),
+        ),
       }));
 
       const wsSig = `${strings.locale}|${wsMeta
@@ -315,10 +330,11 @@ export function createWmPanel(deps) {
       controlsEl.innerHTML = ctrlParts.join('');
     }
 
-    let activeWindows = collectWindows(activeWs);
+    let activeWindows = collectWindows(activeWs).filter(w => !closedWindowIds.has(w.id));
     if (
       activeWindows.length === 0 &&
       wm.focusedContainer?.type === 'window' &&
+      !closedWindowIds.has(wm.focusedContainer.id) &&
       activeWs &&
       wm.focusedWorkspace?.id === activeWs.id
     ) {
@@ -455,11 +471,17 @@ export function createWmPanel(deps) {
       const winBtn = e.target.closest('[data-win-id]');
       if (winBtn && lastOutput?.glazewm) {
         e.preventDefault();
-        // The application may cancel a close. Only remove it on a GlazeWM update.
+        const id = winBtn.dataset.winId;
+        // GlazeWM does not emit a focus_changed update to Zebar when an unfocused window closes,
+        // so hide it optimistically and reconcile (or restore on focus) on the next GlazeWM snapshot.
+        closedWindowIds.add(id);
+        render(lastOutput);
         try {
-          await lastOutput.glazewm.runCommand('close', winBtn.dataset.winId);
+          await lastOutput.glazewm.runCommand('close', id);
         } catch {
-          // A window that closed just before the click may already be gone.
+          closedWindowIds.delete(id);
+          const fresh = deps.getLastOutput();
+          if (fresh) render(fresh);
         }
       }
     });
