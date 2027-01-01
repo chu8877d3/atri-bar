@@ -252,7 +252,7 @@ body[data-density='compact'] .brand-img {
   gap: 2px;
   flex-shrink: 0;
   min-width: 0;
-  max-width: 240px;
+  max-width: 420px;
   overflow-x: auto;
   scrollbar-width: none;
   padding: 2px;
@@ -261,11 +261,26 @@ body[data-density='compact'] .brand-img {
 }
 
 body[data-density='compact'] .workspaces {
-  max-width: 196px;
+  max-width: 360px;
 }
 
 .workspaces::-webkit-scrollbar {
   display: none;
+}
+
+.workspaces.fade-right {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 12px), transparent 100%);
+}
+
+.workspaces.fade-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 12px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 12px, #000 100%);
+}
+
+.workspaces.fade-left.fade-right {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 12px, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 12px, #000 calc(100% - 12px), transparent 100%);
 }
 
 .workspace {
@@ -1317,7 +1332,7 @@ body[data-density='compact'] .gpu-extra {
     scrollbar-width: none;
   }
   .island.left:has(.window-list:not(.hidden)) .workspaces {
-    max-width: clamp(48px, 100% - 150px, 196px);
+    max-width: clamp(48px, 100% - 140px, 280px);
   }
 }
 
